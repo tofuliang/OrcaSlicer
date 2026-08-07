@@ -68,32 +68,25 @@ jobs:
           echo "cache-key=${key}-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
           echo "cache-path=${path}" >> "$GITHUB_OUTPUT"
           echo "artifact=OrcaSlicer_dep_${os}_${arch:-amd64}" >> "$GITHUB_OUTPUT"
-      - name: Diagnose cache service
-        uses: crazy-max/ghaction-github-runtime@v1
+      # Step 1: mirror build_check_cache.yml's lookup-only probe to confirm the
+      # cache is reachable from THIS workflow's scope (same branch, key, OS).
+      - name: Lookup cache (mirror build)
+        id: lookup
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.cfg.outputs.cache-path }}
+          key: ${{ steps.cfg.outputs.cache-key }}
+          lookup-only: true
 
-      - name: Query cache API (correct endpoint + version)
+      - name: Report lookup result
+        if: always()
         shell: bash
         run: |
-          echo "GITHUB_REF=$GITHUB_REF"
-          echo "GITHUB_WORKFLOW=$GITHUB_WORKFLOW"
-          BASE="$ACTIONS_CACHE_URL/_apis/artifactcache"
-          KEY="macos-arm64-cache-orcaslicer_deps-build-${{ hashFiles('deps/**') }}"
-          echo "KEY=$KEY"
-          # candidate cache versions (macos arm64, path=deps/build/arm64, zstd/gzip)
-          for VER in 72e5bbf68a8742da1c2b30816888e7ebfe172848c665bae52a2868c083122565 caa597eb77e1214f9b9fd9d779d389844377b834bb92cc2e31d897328562c549; do
-            echo "--- version=$VER ---"
-            curl -sS -w "\nHTTP %{http_code}\n" \
-              -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
-              -H "Accept: application/json;api-version=6.0-preview.1" \
-              "$BASE/cache?keys=$KEY&version=$VER" \
-              | head -c 2500
-            echo
-          done
+          echo "lookup cache-hit: ${{ steps.lookup.outputs.cache-hit }}"
+          echo "primary key: ${{ steps.lookup.outputs.cache-primary-key }}"
 
       - name: Restore deps cache
-        uses: actions/cache/restore@v6
-        env:
-          ACTIONS_STEP_DEBUG: 'true'
+        uses: actions/cache@v6
         with:
           path: ${{ steps.cfg.outputs.cache-path }}
           key: ${{ steps.cfg.outputs.cache-key }}
