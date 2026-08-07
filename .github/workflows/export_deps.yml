@@ -6,9 +6,9 @@ name: Export deps from CI cache
 # bridge to pull the CI-built deps onto a local machine and skip a multi-hour
 # local deps build. Run on the same branch the cache was created on.
 #
-#   gh workflow run export_deps.yml -f target=macos-arm64
+#   gh workflow run export_deps.yml -f target=macos-arm64 --ref <branch>
 #   gh run download <run> -n OrcaSlicer_dep_macos_arm64 -D out
-#   tar -xzf out/*.zip -C deps/build/arm64   # or unzip
+#   (unzip out/OrcaSlicer_dep_macos_arm64.zip -d deps/build/arm64)
 #
 # The key/hash are recomputed here exactly as build_check_cache.yml computes
 # them, so restore hits the same cache that the main build would.
@@ -30,8 +30,10 @@ on:
           - linux-aarch64
 
 jobs:
+  # Must restore the cache on the same OS it was saved on (Actions caches are
+  # OS-archive-bound unless enableCrossOsArchive is set on save).
   export:
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(github.event.inputs.target, 'macos-') && 'macos-14' || (startsWith(github.event.inputs.target, 'windows-') && 'windows-latest' || 'ubuntu-24.04') }}
     steps:
       - uses: actions/checkout@v7
         with:
