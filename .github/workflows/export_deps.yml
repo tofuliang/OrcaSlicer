@@ -1,0 +1,79 @@
+name: Export deps from CI cache
+
+# Downloads a prebuilt dependency set from the GitHub Actions deps cache and
+# re-uploads it as a downloadable artifact. Actions caches are only reachable
+# from a runner (they need the scoped runtime token), so this is the standard
+# bridge to pull the CI-built deps onto a local machine and skip a multi-hour
+# local deps build. Run on the same branch the cache was created on.
+#
+#   gh workflow run export_deps.yml -f target=macos-arm64
+#   gh run download <run> -n OrcaSlicer_dep_macos_arm64 -D out
+#   tar -xzf out/*.zip -C deps/build/arm64   # or unzip
+#
+# The key/hash are recomputed here exactly as build_check_cache.yml computes
+# them, so restore hits the same cache that the main build would.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'os-arch to export (must match a cached deps build)'
+        type: choice
+        required: true
+        default: macos-arm64
+        options:
+          - macos-arm64
+          - macos-x86_64
+          - windows-x64
+          - windows-arm64
+          - linux-amd64
+          - linux-aarch64
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: 'false'
+
+      - name: Resolve cache key / path
+        id: cfg
+        env:
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          case "$TARGET" in
+            macos-arm64)   os=macOS;   arch=arm64  ;;
+            macos-x86_64)  os=macOS;   arch=x86_64 ;;
+            windows-x64)   os=Windows; arch=x64    ;;
+            windows-arm64) os=Windows; arch=arm64  ;;
+            linux-amd64)   os=Linux;   arch=       ;;
+            linux-aarch64) os=Linux;   arch=aarch64;;
+          esac
+          if [ "$os" = macOS ]; then
+            key="macos-${arch}-cache-orcaslicer_deps-build"
+            path="deps/build/${arch}"
+          elif [ "$os" = Windows ]; then
+            key="windows-${arch}-cache-orcaslicer_deps-build"
+            if [ "$arch" = arm64 ]; then path="deps/build-arm64/OrcaSlicer_dep"; else path="deps/build/OrcaSlicer_dep"; fi
+          else
+            key="linux-clang${arch:+-${arch}}-cache-orcaslicer_deps-build"
+            path="deps/build/OrcaSlicer_dep"
+          fi
+          echo "cache-key=${key}-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
+          echo "cache-path=${path}" >> "$GITHUB_OUTPUT"
+          echo "artifact=OrcaSlicer_dep_${os}_${arch:-amd64}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore deps cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.cfg.outputs.cache-path }}
+          key: ${{ steps.cfg.outputs.cache-key }}
+          fail-on-cache-miss: true
+
+      - name: Upload deps artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.cfg.outputs.artifact }}
+          path: ${{ steps.cfg.outputs.cache-path }}
+          retention-days: 7
