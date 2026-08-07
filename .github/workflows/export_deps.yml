@@ -71,19 +71,24 @@ jobs:
       - name: Diagnose cache service
         uses: crazy-max/ghaction-github-runtime@v1
 
-      - name: Query cache API
+      - name: Query cache API (correct endpoint + version)
         shell: bash
         run: |
-          echo "ACTIONS_CACHE_URL=$ACTIONS_CACHE_URL"
-          echo "token present: $([ -n "$ACTIONS_RUNTIME_TOKEN" ] && echo yes || echo no)"
+          echo "GITHUB_REF=$GITHUB_REF"
+          echo "GITHUB_WORKFLOW=$GITHUB_WORKFLOW"
+          BASE="$ACTIONS_CACHE_URL/_apis/artifactcache"
           KEY="macos-arm64-cache-orcaslicer_deps-build-${{ hashFiles('deps/**') }}"
           echo "KEY=$KEY"
-          echo "GITHUB_REF=$GITHUB_REF"
-          curl -sS -w "\nHTTP %{http_code}\n" \
-            -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
-            -H "Accept: application/json;api-version=6.0-preview.1" \
-            "$ACTIONS_CACHE_URL/_apis/artifactscache/cache?keys=$KEY" \
-            | head -c 3000
+          # candidate cache versions (macos arm64, path=deps/build/arm64, zstd/gzip)
+          for VER in 72e5bbf68a8742da1c2b30816888e7ebfe172848c665bae52a2868c083122565 caa597eb77e1214f9b9fd9d779d389844377b834bb92cc2e31d897328562c549; do
+            echo "--- version=$VER ---"
+            curl -sS -w "\nHTTP %{http_code}\n" \
+              -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
+              -H "Accept: application/json;api-version=6.0-preview.1" \
+              "$BASE/cache?keys=$KEY&version=$VER" \
+              | head -c 2500
+            echo
+          done
 
       - name: Restore deps cache
         uses: actions/cache/restore@v6
