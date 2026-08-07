@@ -65,9 +65,10 @@ jobs:
           echo "cache-key=${key}-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
           echo "cache-path=${path}" >> "$GITHUB_OUTPUT"
           echo "artifact=OrcaSlicer_dep_${os}_${arch:-amd64}" >> "$GITHUB_OUTPUT"
-
       - name: Restore deps cache
         uses: actions/cache/restore@v6
+        env:
+          ACTIONS_STEP_DEBUG: 'true'
         with:
           path: ${{ steps.cfg.outputs.cache-path }}
           key: ${{ steps.cfg.outputs.cache-key }}
