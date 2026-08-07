@@ -33,6 +33,9 @@ jobs:
   # Must restore the cache on the same OS it was saved on (Actions caches are
   # OS-archive-bound unless enableCrossOsArchive is set on save).
   export:
+    permissions:
+      actions: write
+      contents: read
     runs-on: ${{ startsWith(github.event.inputs.target, 'macos-') && 'macos-14' || (startsWith(github.event.inputs.target, 'windows-') && 'windows-latest' || 'ubuntu-24.04') }}
     steps:
       - uses: actions/checkout@v7
