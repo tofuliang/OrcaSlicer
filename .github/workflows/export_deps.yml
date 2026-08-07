@@ -65,25 +65,22 @@ jobs:
             key="linux-clang${arch:+-${arch}}-cache-orcaslicer_deps-build"
             path="deps/build/OrcaSlicer_dep"
           fi
-          echo "cache-key=${key}-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
-          echo "cache-path=${path}" >> "$GITHUB_OUTPUT"
-          echo "artifact=OrcaSlicer_dep_${os}_${arch:-amd64}" >> "$GITHUB_OUTPUT"
       - name: Diagnose cache service
+        uses: crazy-max/ghaction-github-runtime@v1
+
+      - name: Query cache API
         shell: bash
         run: |
-          echo "GITHUB_REF=$GITHUB_REF"
-          echo "GITHUB_REF_NAME=$GITHUB_REF_NAME"
-          echo "GITHUB_WORKFLOW=$GITHUB_WORKFLOW"
           echo "ACTIONS_CACHE_URL=$ACTIONS_CACHE_URL"
-          echo "ACTIONS_RUNTIME_TOKEN present: $([ -n "$ACTIONS_RUNTIME_TOKEN" ] && echo yes || echo no)"
+          echo "token present: $([ -n "$ACTIONS_RUNTIME_TOKEN" ] && echo yes || echo no)"
           KEY="macos-arm64-cache-orcaslicer_deps-build-${{ hashFiles('deps/**') }}"
           echo "KEY=$KEY"
-          curl -sS \
+          echo "GITHUB_REF=$GITHUB_REF"
+          curl -sS -w "\nHTTP %{http_code}\n" \
             -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
             -H "Accept: application/json;api-version=6.0-preview.1" \
             "$ACTIONS_CACHE_URL/_apis/artifactscache/cache?keys=$KEY" \
-            | head -c 2000
-          echo
+            | head -c 3000
 
       - name: Restore deps cache
         uses: actions/cache/restore@v6
