@@ -65,6 +65,9 @@ jobs:
             key="linux-clang${arch:+-${arch}}-cache-orcaslicer_deps-build"
             path="deps/build/OrcaSlicer_dep"
           fi
+          echo "cache-key=${key}-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
+          echo "cache-path=${path}" >> "$GITHUB_OUTPUT"
+          echo "artifact=OrcaSlicer_dep_${os}_${arch:-amd64}" >> "$GITHUB_OUTPUT"
       - name: Diagnose cache service
         uses: crazy-max/ghaction-github-runtime@v1
 
