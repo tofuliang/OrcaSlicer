@@ -145,9 +145,16 @@ public:
     void input_max_finish();
     void update();
     bool Show(bool show) override;
-    void Popup(wxString filament = wxEmptyString, wxString sn = wxEmptyString,
-               wxString temp_min = wxEmptyString, wxString temp_max = wxEmptyString,
-               wxString k = wxEmptyString, wxString n = wxEmptyString);
+    void Popup(wxString filament        = wxEmptyString,
+               wxString sn              = wxEmptyString,
+               wxString temp_min        = wxEmptyString,
+               wxString temp_max        = wxEmptyString,
+               wxString k               = wxEmptyString,
+               wxString n               = wxEmptyString,
+               wxString cfs_vendor      = wxEmptyString,
+               wxString cfs_name        = wxEmptyString,
+               wxString cfs_type        = wxEmptyString,
+               wxString cfs_firmware_id = wxEmptyString);
 
     void post_select_event(int index);
     void set_color(wxColour color);
@@ -163,7 +170,18 @@ public:
     std::string    ams_filament_id;
     std::string    ams_setting_id;
 
-    bool           m_is_third;
+    bool m_is_third{false};
+
+    // CFS metadata is supplied by the active tray. Keep it separate from the
+    // display label and from local preset identities.
+    bool m_is_k2_cfs{false};
+    bool m_is_k2_model{false};
+    wxString m_cfs_vendor;
+    wxString m_cfs_name;
+    wxString m_cfs_type;
+    wxString m_cfs_firmware_id;
+    bool m_selected_cfs_material{false};
+
     // Orca: view-only mode (laser/cut). When set, the dialog is inspectable but every
     // editing control is disabled and no command is sent.
     bool           m_view_only = false;
@@ -241,6 +259,13 @@ protected:
     struct FilamentInfos {
         std::string filament_id;
         std::string setting_id;
+        bool        is_cfs{false};
+        std::string vendor;
+        std::string name;
+        std::string type;
+        std::string firmware_id;
+        int         nozzle_temp_min{0};
+        int         nozzle_temp_max{0};
     };
     struct FilamentListItem {
         FilamentInfos filament;

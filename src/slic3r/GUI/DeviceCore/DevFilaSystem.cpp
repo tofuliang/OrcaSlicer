@@ -685,8 +685,13 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                             if (tray_it->contains("tray_info_idx") && tray_it->contains("tray_type"))
                             {
                                 curr_tray->setting_id = (*tray_it)["tray_info_idx"].get<std::string>();
-                                //std::string type            = (*tray_it)["tray_type"].get<std::string>();
-                                std::string type = MachineObject::setting_id_to_type(curr_tray->setting_id, (*tray_it)["tray_type"].get<std::string>());
+                                const std::string payload_type = (*tray_it)["tray_type"].get<std::string>();
+                                // K2 local identities are opaque and are not understood by
+                                // setting_id_to_type(). The payload's normalized tray_type is
+                                // authoritative for K2 and must remain available to editing.
+                                std::string type = payload_type;
+                                if (type.empty())
+                                    type = MachineObject::setting_id_to_type(curr_tray->setting_id, payload_type);
                                 // curr_tray->setting_id is our OF id; GFS00/GFS01 are the printer's own support-filament ids.
                                 auto* agent = GUI::wxGetApp().getAgent();
                                 const std::string printer_filament_id = agent ? agent->from_orca_filament_id(curr_tray->setting_id) : curr_tray->setting_id;
@@ -708,6 +713,10 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                                 curr_tray->setting_id = "";
                                 curr_tray->m_fila_type = "";
                             }
+                            if (tray_it->contains("tray_vendor"))
+                                curr_tray->vendor = (*tray_it)["tray_vendor"].get<std::string>();
+                            else
+                                curr_tray->vendor = "";
                             if (tray_it->contains("tray_sub_brands"))
                                 curr_tray->sub_brands = (*tray_it)["tray_sub_brands"].get<std::string>();
                             else

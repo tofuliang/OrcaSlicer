@@ -65,8 +65,7 @@
 
 namespace Slic3r {
 
-namespace GUI
-{
+namespace GUI {
 class DeviceErrorDialog; // Previous definitions
 }
 
@@ -181,11 +180,7 @@ public:
     std::weak_ptr<DevUpgrade>   GetUpgrade() const { return m_upgrade; }
 
 public:
-    enum ActiveState {
-        NotActive,
-        Active,
-        UpdateToDate
-    };
+    enum ActiveState { NotActive, Active, UpdateToDate };
 
     enum PrintOption {
         PRINT_OP_AUTO_RECOVERY = 0,
@@ -193,7 +188,6 @@ public:
     };
 
 public:
-
     /* static members and functions */
     static inline int m_sequence_id = START_SEQ_ID;
 
@@ -335,7 +329,8 @@ public:
     /* AMS */
     DevAms*     get_curr_Ams();
     DevAmsTray* get_curr_tray();
-    DevAmsTray* get_ams_tray(std::string ams_id, std::string tray_id);;
+    DevAmsTray* get_ams_tray(std::string ams_id, std::string tray_id);
+    ;
 
     std::string  get_filament_id(std::string ams_id, std::string tray_id) const;
     std::string  get_filament_type(const std::string& ams_id, const std::string& tray_id) const;
@@ -354,7 +349,10 @@ public:
     bool is_multi_extruders() const;
     int  get_extruder_id_by_ams_id(const std::string& ams_id);
     // Orca: the printer preset's extruder index of device extruder extder_id
-    int  get_preset_extruder_index(int extder_id) const { return is_multi_extruders() ? (is_main_extruder_on_left() ? extder_id : 1 - extder_id) : 0; }
+    int get_preset_extruder_index(int extder_id) const
+    {
+        return is_multi_extruders() ? (is_main_extruder_on_left() ? extder_id : 1 - extder_id) : 0;
+    }
 
     /* E3D has extra nozzle flow type info */
     bool has_extra_flow_type{false};
@@ -506,12 +504,14 @@ public:
         pa_calib_tab.clear();
     }
 
-    void reset_pa_cali_result() {
+    void reset_pa_cali_result()
+    {
         get_pa_calib_result = false;
         pa_calib_results.clear();
     }
 
-    void reset_flow_rate_cali_result() {
+    void reset_flow_rate_cali_result()
+    {
         get_flow_calib_result = false;
         flow_ratio_results.clear();
     }
@@ -690,8 +690,6 @@ public:
     /*temp temp range*/
     std::vector<int>    bed_temp_range;
 
-
-
     /* machine mqtt apis */
     int connect();
     int disconnect();
@@ -742,7 +740,6 @@ public:
     bool is_timelapse();
     bool is_recording_enable();
     bool is_recording();
-
 
     int get_liveview_remote();
     int get_file_remote();
@@ -807,19 +804,42 @@ public:
     int check_resume_condition();
     // ams controls
     //int command_ams_switch(int tray_index, int old_temp = 210, int new_temp = 210);
-    int command_ams_change_filament(bool load, std::string ams_id, std::string slot_id, int old_temp = 210, int new_temp = 210, std::optional<int> extruder_id = std::nullopt);
+    int command_ams_change_filament(bool load,
+                                    std::string ams_id,
+                                    std::string slot_id,
+                                    int old_temp                   = 210,
+                                    int new_temp                   = 210,
+                                    std::optional<int> extruder_id = std::nullopt);
     int command_ams_user_settings(bool start_read_opt, bool tray_read_opt, bool remain_flag = false);
     int command_ams_switch_filament(bool switch_filament);
     int command_ams_air_print_detect(bool air_print_detect);
     int command_ams_calibrate(int ams_id);
-    int command_ams_filament_settings(int ams_id, int slot_id, std::string filament_id, std::string setting_id, std::string tray_color, std::string tray_type, int nozzle_temp_min, int nozzle_temp_max, const std::vector<std::string>& tray_colors = {}, int tray_ctype = 2);
+    int command_ams_filament_settings(int ams_id,
+                                      int slot_id,
+                                      std::string filament_id,
+                                      std::string setting_id,
+                                      std::string tray_color,
+                                      std::string tray_type,
+                                      int nozzle_temp_min,
+                                      int nozzle_temp_max,
+                                      const std::vector<std::string>& tray_colors = {},
+                                      int tray_ctype                              = 2,
+                                      std::string tray_vendor                     = {},
+                                      std::string tray_name                       = {});
     int command_ams_select_tray(std::string tray_id);
     int command_ams_refresh_rfid(int ams_id, int slot_id);
     int command_ams_control(std::string action);
     int command_ams_drying_stop();
     int command_start_extrusion_cali(int tray_index, int nozzle_temp, int bed_temp, float max_volumetric_speed, std::string setting_id = "");
     int command_stop_extrusion_cali();
-    int command_extrusion_cali_set(int tray_index, std::string setting_id, std::string name, float k, float n, int bed_temp = -1, int nozzle_temp = -1, float max_volumetric_speed = -1);
+    int command_extrusion_cali_set(int tray_index,
+                                   std::string setting_id,
+                                   std::string name,
+                                   float k,
+                                   float n,
+                                   int bed_temp               = -1,
+                                   int nozzle_temp            = -1,
+                                   float max_volumetric_speed = -1);
 
     // set printing speed
     int command_set_printing_speed(DevPrintingSpeedLevel lvl);
@@ -829,7 +849,6 @@ public:
 
     //set fliament tangle detect
     int command_set_filament_tangle_detect(bool fliament_tangle_detect);
-
 
     // set print option
     int command_set_printing_option(bool auto_recovery);
@@ -843,10 +862,12 @@ public:
     int command_extruder_control(int nozzle_id, double val);
     // calibration printer
     bool is_support_command_calibration();
-    int command_start_calibration(bool vibration, bool bed_leveling, bool xcam_cali, bool motor_noise, bool nozzle_cali, bool bed_cali, bool clumppos_cali);
+    int command_start_calibration(
+        bool vibration, bool bed_leveling, bool xcam_cali, bool motor_noise, bool nozzle_cali, bool bed_cali, bool clumppos_cali);
 
     // PA calibration
-    int command_start_pa_calibration(const X1CCalibInfos& pa_data, int mode = 0);  // 0: automatic mode; 1: manual mode. default: automatic mode
+    int command_start_pa_calibration(const X1CCalibInfos& pa_data,
+                                     int mode = 0); // 0: automatic mode; 1: manual mode. default: automatic mode
     int command_set_pa_calibration(const std::vector<PACalibResult>& pa_calib_values, bool is_auto_cali);
     int command_delete_pa_calibration(const PACalibIndexInfo& pa_calib);
     int command_get_pa_calibration_tab(const PACalibExtruderInfo& calib_info);
@@ -982,8 +1003,6 @@ public:
     void update_filament_list();
     void update_printer_preset_name();
     void check_ams_filament_valid();
-
-
 
     /* xcam door open check*/
     bool               support_door_open_check() const { return is_support_door_open_check;};

@@ -290,7 +290,9 @@ AMSControl::AMSControl(wxWindow *parent, wxWindowID id, const wxPoint &pos, cons
                 obj = dev->get_selected_machine();
             }
 
-            if (info->ams_type == AMSModel::GENERIC_AMS)
+            // Orca: a generic AMS that reports an exact humidity percentage gets the
+            // percentage popup; without one there is only a stage, so keep the tip popup.
+            if (info->ams_type == AMSModel::GENERIC_AMS && info->humidity_percent < 0)
             {
                 wxPoint img_pos = ClientToScreen(wxPoint(0, 0));
                 wxPoint popup_pos(img_pos.x - m_Humidity_tip_popup.GetSize().GetWidth() + FromDIP(150), img_pos.y - FromDIP(80));

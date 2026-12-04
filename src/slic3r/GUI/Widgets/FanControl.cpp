@@ -848,13 +848,15 @@ void FanControlPopupNew::update_fan_data(MachineObject *obj)
     if (!obj->GetFan()->GetAirDuctData().modes.empty()) {
         update_fan_data(obj->GetFan()->GetAirDuctData());
     } else {
-        int cooling_fan_speed = round(obj->GetFan()->GetCoolingFanSpeed() / float(25.5));
-        int big_fan1_speed    = round(obj->GetFan()->GetBigFan1Speed() / float(25.5));
-        int big_fan2_speed    = round(obj->GetFan()->GetBigFan2Speed() / float(25.5));
-        update_fan_data(AIR_FUN::FAN_COOLING_0_AIRDOOR, cooling_fan_speed);
-        update_fan_data(AIR_FUN::FAN_REMOTE_COOLING_0_IDX, big_fan1_speed);
-        update_fan_data(AIR_FUN::FAN_CHAMBER_0_IDX, big_fan2_speed);
+        obj->GetFan()->ensure_duct_parts(true, obj->GetFan()->GetSupportAuxFanData(), obj->GetFan()->GetSupportChamberFan());
+        update_fan_data(obj->GetFan()->GetAirDuctData());
     }
+    const int cooling_fan_speed = round(obj->GetFan()->GetCoolingFanSpeed() / float(25.5));
+    const int big_fan1_speed    = round(obj->GetFan()->GetBigFan1Speed() / float(25.5));
+    const int big_fan2_speed    = round(obj->GetFan()->GetBigFan2Speed() / float(25.5));
+    update_fan_data(AIR_FUN::FAN_COOLING_0_AIRDOOR, cooling_fan_speed);
+    update_fan_data(AIR_FUN::FAN_REMOTE_COOLING_0_IDX, big_fan1_speed);
+    update_fan_data(AIR_FUN::FAN_CHAMBER_0_IDX, big_fan2_speed);
 }
 
 void FanControlPopupNew::update_fan_data(const AirDuctData &data)

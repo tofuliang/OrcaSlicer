@@ -1816,7 +1816,8 @@ int MachineObject::command_ams_calibrate(int ams_id)
 }
 
 int MachineObject::command_ams_filament_settings(int ams_id, int slot_id, std::string filament_id, std::string setting_id, std::string tray_color, std::string tray_type,
-                                                 int nozzle_temp_min, int nozzle_temp_max, const std::vector<std::string>& tray_colors, int tray_ctype)
+                                                 int nozzle_temp_min, int nozzle_temp_max, const std::vector<std::string>& tray_colors, int tray_ctype,
+                                                 std::string tray_vendor, std::string tray_name)
 {
     int tag_tray_id = 0;
     int tag_ams_id  = ams_id;
@@ -1828,10 +1829,25 @@ int MachineObject::command_ams_filament_settings(int ams_id, int slot_id, std::s
         tag_tray_id = tag_slot_id;
     }
 
+    // Resolve the CFS identity from the preset bundle when the GUI is up. Unit tests run
+    // without a wxApp and pass the vendor/name explicitly, so this cannot assume one.
+    if (tray_vendor.empty() && tray_name.empty() && !setting_id.empty() && wxTheApp != nullptr) {
+        if (auto* preset_bundle = GUI::wxGetApp().preset_bundle) {
+            for (const auto& preset : preset_bundle->filaments.get_presets()) {
+                if (preset.setting_id == setting_id) {
+                    tray_vendor = preset.config.get_filament_vendor();
+                    tray_name   = preset.name;
+                    break;
+                }
+            }
+        }
+    }
 
-    BOOST_LOG_TRIVIAL(info) << "command_ams_filament_settings, ams_id = " << tag_ams_id << ", slot_id = " << tag_slot_id << ", tray_id = " << tag_tray_id << ", tray_color = " << tray_color
-                            << ", tray_type = " << tray_type << ", filament_id = " << filament_id
-                            << ", setting_id = " << setting_id << ", temp_min: = " << nozzle_temp_min << ", temp_max: = " << nozzle_temp_max;
+    BOOST_LOG_TRIVIAL(info) << "command_ams_filament_settings, ams_id = " << tag_ams_id << ", slot_id = " << tag_slot_id
+                            << ", tray_id = " << tag_tray_id << ", tray_color = " << tray_color << ", tray_type = " << tray_type
+                            << ", tray_vendor = " << tray_vendor << ", tray_name = " << tray_name << ", filament_id = " << filament_id
+                            << ", setting_id = " << setting_id << ", temp_min: = " << nozzle_temp_min
+                            << ", temp_max: = " << nozzle_temp_max;
     json j;
     j["print"]["command"]       = "ams_filament_setting";
     j["print"]["sequence_id"]   = std::to_string(MachineObject::m_sequence_id++);
@@ -1845,6 +1861,8 @@ int MachineObject::command_ams_filament_settings(int ams_id, int slot_id, std::s
     j["print"]["nozzle_temp_min"]   = nozzle_temp_min;
     j["print"]["nozzle_temp_max"]   = nozzle_temp_max;
     j["print"]["tray_type"]         = tray_type;
+    j["print"]["tray_vendor"]     = tray_vendor;
+    j["print"]["tray_name"]       = tray_name;
     if (!tray_colors.empty()) {
         j["print"]["cols"]  = tray_colors;
         j["print"]["ctype"] = tray_ctype;
@@ -3402,15 +3420,24 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
                             if (jj.contains("soft_temp")) {
                                 int soft_temp = jj["soft_temp"].get<int>();
                                 if (jj["errno"].get<int>() == -2) {
-                                    wxString text = wxString::Format(_L("The chamber temperature is too high, which may cause the filament to soften. Please wait until the chamber temperature drops below %d\u2103. You may open the front door or enable fans to cool down."), soft_temp);
+                                    wxString text =
+                                        wxString::Format(_L("The chamber temperature is too high, which may cause the filament to soften. "
+                                                            "Please wait until the chamber temperature drops below %d\u2103. You may open "
+                                                            "the front door or enable fans to cool down."),
+                                                         soft_temp);
                                     GUI::wxGetApp().push_notification(this, text);
                                 } else if (jj["errno"].get<int>() == -4) {
-                                    wxString text = wxString::Format(_L("AMS temperature is too high, which may cause the filament to soften. Please wait until the AMS temperature drops below %d\u2103."), soft_temp);
+                                    wxString text =
+                                        wxString::Format(_L("AMS temperature is too high, which may cause the filament to soften. Please "
+                                                            "wait until the AMS temperature drops below %d\u2103."),
+                                                         soft_temp);
                                     GUI::wxGetApp().push_notification(this, text);
                                 }
                             } else {
                                 if (jj["errno"].get<int>() == -2) {
-                                    wxString text = _L("The current chamber temperature or the target chamber temperature exceeds 45\u2103. In order to avoid extruder clogging, low temperature filament(PLA/PETG/TPU) is not allowed to be loaded.");
+                                    wxString text = _L(
+                                        "The current chamber temperature or the target chamber temperature exceeds 45\u2103. In order to "
+                                        "avoid extruder clogging, low temperature filament(PLA/PETG/TPU) is not allowed to be loaded.");
                                     GUI::wxGetApp().push_notification(this, text);
                                 }
                             }
@@ -3423,10 +3450,11 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
                         if (jj["errno"].is_number()) {
                             wxString text;
                             if (jj["errno"].get<int>() == -2) {
-                                 text = _L("Low temperature filament(PLA/PETG/TPU) is loaded in the extruder. In order to avoid extruder clogging, it is not allowed to set the chamber temperature.");
-                            }
-                            else if (jj["errno"].get<int>() == -4) {
-                                 text = _L("When you set the chamber temperature below 40\u2103, the chamber temperature control will not be activated, "
+                                text = _L("Low temperature filament(PLA/PETG/TPU) is loaded in the extruder. In order to avoid extruder "
+                                          "clogging, it is not allowed to set the chamber temperature.");
+                            } else if (jj["errno"].get<int>() == -4) {
+                                text = _L("When you set the chamber temperature below 40\u2103, the chamber temperature control will not "
+                                          "be activated, "
                                            "and the target chamber temperature will automatically be set to 0\u2103." /* 0°C */);
                             }
                             if(!text.empty()){
@@ -3690,6 +3718,12 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
 
 #pragma region status
                     if (!key_field_only) {
+                        BOOST_LOG_TRIVIAL(trace)
+                            << "parse_json: status print fields chamber_temper="
+                            << (jj.contains("chamber_temper") ? jj["chamber_temper"].dump() : "<missing>")
+                            << " ctt=" << (jj.contains("ctt") ? jj["ctt"].dump() : "<missing>")
+                            << " support_chamber=" << (jj.contains("support_chamber") ? jj["support_chamber"].dump() : "<missing>");
+
                         /* temperature */
 
                         // Orca: adopt DeviceCore split — populate DevAxis/DevChamber modules
@@ -3701,7 +3735,6 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
                         } catch (...) {
                             BOOST_LOG_TRIVIAL(warning) << "parse_json: DevAxis/DevChamber parse failed";
                         }
-
                         DevBed::ParseV1_0(jj,m_bed);
 
                         if (jj.contains("frame_temper")) {

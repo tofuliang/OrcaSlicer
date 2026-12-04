@@ -2936,7 +2936,9 @@ void AMSHumidity::UpdateInfo(AMSinfo amsinfo)
 void AMSHumidity::update_size()
 {
     wxSize size;
-    if (m_amsinfo.ams_type == AMSModel::GENERIC_AMS) {
+    // Orca: a generic AMS only needs the narrow stage-only box when it reports no
+    // exact percentage; one that does is sized like the other percentage-capable units.
+    if (m_amsinfo.ams_type == AMSModel::GENERIC_AMS && m_amsinfo.humidity_raw < 0) {
         size = AMS_HUMIDITY_NO_PERCENT_SIZE;
     } else {
         size = AMS_HUMIDITY_SIZE;
@@ -2993,7 +2995,7 @@ void AMSHumidity::doRender(wxDC& dc)
         dc.DrawRoundedRectangle(0, 0, (size.x), (size.y), (size.y / 2));
 
         wxPoint pot;
-        if (m_amsinfo.ams_type == AMSModel::GENERIC_AMS) /*image with stage*/
+        if (m_amsinfo.ams_type == AMSModel::GENERIC_AMS && m_amsinfo.humidity_raw < 0) /*image with stage*/
         {
             ScalableBitmap hum_img;
             if (!wxGetApp().dark_mode()) {
@@ -3006,7 +3008,7 @@ void AMSHumidity::doRender(wxDC& dc)
             dc.DrawBitmap(hum_img.bmp(), pot);
             pot.x = pot.x + hum_img.GetBmpSize().x;
         }
-        else if (m_amsinfo.humidity_raw != -1) /*image with no number + percentage*/
+        else if (m_amsinfo.humidity_raw >= 0) /*image with no number + percentage*/
         {
             // hum image
             ScalableBitmap hum_img;

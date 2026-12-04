@@ -2,6 +2,7 @@
 #include <functional>
 #include <cstdint>
 #include <nlohmann/json.hpp>
+#include "slic3r/Utils/json_diff.hpp"
 
 #include <map>
 #include <vector>
@@ -126,6 +127,7 @@ public:
      int  command_control_fan(int fan_type, int val);                              // Old protocol
      int  command_control_fan_new(int fan_id, int val); // New protocol
      int  command_control_air_duct(int mode_id, int submode, const CommandCallBack& cb);
+     void ensure_duct_parts(bool is_suppt_part_fun, bool is_suppt_aux_fun, bool is_suppt_cham_fun);
 
      void ParseV1_0(const nlohmann::json &print_json);
      void ParseV2_0(const nlohmann::json &print_json);
@@ -134,7 +136,7 @@ public:
  public:
      bool     GetSupportAirduct() { return is_support_airduct; };
      bool     GetSupportAuxFanData() { return is_support_aux_fan; };
-     bool     GetSupportChamberFan() { return is_support_aux_fan; };
+    bool GetSupportChamberFan() { return is_support_chamber_fan; };
      int      GetHeatBreakFanSpeed() { return heatbreak_fan_speed; }
      int      GetCoolingFanSpeed() { return cooling_fan_speed; }
      int      GetBigFan1Speed() { return big_fan1_speed; }
