@@ -1520,11 +1520,50 @@ bool CrealityPrintAgent::print_uploaded_file(const PrintParams& params, const st
     cfg.set_key_value("printhost_apikey", new ConfigOptionString(connection.info.api_key));
     cfg.set_key_value("printhost_ssl_ignore_revoke", new ConfigOptionBool(false));
 
+    // A CFS job must carry its tool-to-slot mapping: without colorMatch and
+    // multiColorPrint the firmware treats every tool as the external spool and
+    // stops at the first filament runout check. Build the same tab-delimited
+    // entries the PrintHost send dialog hands to CrealityPrint.
+    std::map<std::string, std::string> extended_info;
+    extended_info["enableSelfTest"] = "0";
+    if (!params.ams_mapping_info.empty()) {
+        try {
+            const nlohmann::json mapping = nlohmann::json::parse(params.ams_mapping_info);
+            int                  tool    = 0;
+            for (const auto& item : mapping) {
+                const int tray = item.value("ams", -1);
+                if (tray >= 0) {
+                    std::string color = item.value("targetColor", std::string());
+                    if (color.empty())
+                        color = item.value("sourceColor", std::string());
+                    if (!color.empty() && color[0] != '#')
+                        color.insert(color.begin(), '#');
+                    if (color.size() == 9)
+                        color.resize(7); // #RRGGBBAA
+                    else if (color.size() == 8 && color[1] == '0')
+                        color = "#" + color.substr(2); // #0RRGGBB
+                    // CFS tray ids run ams * 4 + slot; firmware boxes start at 1 and
+                    // box 0 is the external spool holder.
+                    const int box  = tray >= 250 ? 0 : tray / 4 + 1;
+                    const int slot = tray >= 250 ? 0 : tray % 4;
+                    extended_info["colorMatch_" + std::to_string(tool)] = "T1" + std::string(1, static_cast<char>('A' + tool)) + "\t" +
+                                                                          item.value("filamentType", std::string()) + "\t" + color + "\t" +
+                                                                          std::to_string(box) + "\t" + std::to_string(slot);
+                    BOOST_LOG_TRIVIAL(info) << "CrealityPrintAgent: " << extended_info["colorMatch_" + std::to_string(tool)];
+                }
+                ++tool;
+            }
+        } catch (const std::exception& e) {
+            BOOST_LOG_TRIVIAL(warning) << "CrealityPrintAgent: cannot parse ams_mapping_info: " << e.what();
+        }
+    }
+
     CrealityPrint host(&cfg);
     wxString     error;
     // CrealityPrint::start_print resolves the path the printer actually lists the
-    // upload at, then sends opGcodeFile:printprt:<path> over the CuraPrint socket.
-    if (!host.start_print_file(filename, error)) {
+    // upload at, then sends colorMatch/multiColorPrint over the CuraPrint socket
+    // (a plain opGcodeFile when the job maps no CFS slot).
+    if (!host.start_print_file(filename, error, extended_info)) {
         BOOST_LOG_TRIVIAL(error) << "CrealityPrintAgent: start print failed: " << error.ToStdString();
         return false;
     }
