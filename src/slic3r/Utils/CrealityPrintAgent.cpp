@@ -3,18 +3,14 @@
 #include "MoonrakerPrinterAgent.hpp"
 #include "IPrinterAgent.hpp"
 #include "NetworkAgentFactory.hpp"
-#include "bambu_networking.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
-#include "slic3r/Utils/Http.hpp"
-#include "slic3r/GUI/I18N.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/DeviceCore/DevDefs.h"
 #include "slic3r/GUI/DeviceCore/DevManager.h"
+#include "slic3r/GUI/DeviceCore/DevConfigUtil.h"
 
 #include <boost/beast/core/error.hpp>
-#include <boost/filesystem/path.hpp>
-#include <boost/filesystem/operations.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/beast/websocket/stream.hpp>
 #include <boost/beast/core/tcp_stream.hpp>
@@ -63,8 +59,11 @@ namespace Slic3r {
 namespace {
 
 constexpr const char* CrealityPrintAgent_VERSION = "0.1.0";
-constexpr int telemetry_read_timeout_seconds           = 3;
-constexpr unsigned int telemetry_silence_timeout_limit = 3;
+// An idle K2 pushes status every ~5 s. A shorter read deadline expires between pushes,
+// and beast retires the stream after its first timeout, so the reader would reconnect
+// (and reset the AMS state) continuously.
+constexpr int telemetry_read_timeout_seconds           = 10;
+constexpr unsigned int telemetry_silence_timeout_limit = 2;
 constexpr auto telemetry_dispatch_interval             = std::chrono::seconds(1);
 constexpr auto telemetry_read_deadline                 = std::chrono::seconds(telemetry_read_timeout_seconds);
 
@@ -687,7 +686,13 @@ bool CrealityPrintAgent::supports_chamber_temperature_control_model_id(const std
            normalized == "crealityk2pro" || normalized == "k2pro";
 }
 
-bool CrealityPrintAgent::is_telemetry_read_timeout(const boost::system::error_code& error) { return error == beast::error::timeout; }
+bool CrealityPrintAgent::is_telemetry_read_timeout(const boost::system::error_code& error)
+{
+    // expires_after() cancels the pending read when its deadline passes. Depending on how
+    // the cancel surfaces, that is reported as beast's timeout or as a plain operation
+    // abort; both mean "no frame arrived in time", not a broken connection.
+    return error == beast::error::timeout || error == boost::asio::error::operation_aborted;
+}
 
 bool CrealityPrintAgent::telemetry_silence_timeout_exhausted(unsigned int elapsed_silence_ticks)
 {
@@ -1129,7 +1134,16 @@ bool CrealityPrintAgent::fetch_filament_info(std::string dev_id, FilamentSyncMod
         return false;
 
     const int ams_count = static_cast<int>(boxes.size());
-    build_ams_payload(ams_count, max_slots - 1, trays, DevAmsType::AMS, connection, {},
+    // DeviceManager keys every printer resource (display name, fans, chamber, series) by
+    // the resources/printers file stem. The saved local-machine printer_type is the
+    // Creality profile model id ("Creality_K2_Pro"), which names no resource file, so
+    // publish the firmware model code ("F012") that does. Without this the CFS edit
+    // dialog resolves an empty display name and its filament list comes up empty.
+    // Only publish a printer type that names a resources/printers file; before /info
+    // answers, info.model_id still holds the saved profile model id.
+    const std::string resource_printer_type =
+        DevPrinterConfigUtil::get_printer_display_name(connection.info.model_id).empty() ? std::string() : connection.info.model_id;
+    build_ams_payload(ams_count, max_slots - 1, trays, DevAmsType::AMS, connection, resource_printer_type,
                       [state = m_firmware_box_ids_state, boxes = std::move(boxes), slots = std::move(slots), connection, connection_epoch] {
                           CrealityPrintAgent::update_firmware_box_ids(state, boxes, slots, connection, connection_epoch);
                       });
@@ -1492,59 +1506,6 @@ int CrealityPrintAgent::disconnect_printer()
     return MoonrakerPrinterAgent::disconnect_printer();
 }
 
-bool CrealityPrintAgent::upload_gcode(const std::string& local_path,
-                                      const std::string& filename,
-                                      const std::string& base_url,
-                                      const std::string& api_key,
-                                      OnUpdateStatusFn update_fn,
-                                      WasCancelledFn cancel_fn)
-{
-    namespace fs = boost::filesystem;
-
-    fs::path source_path(local_path);
-    if (!fs::exists(source_path)) {
-        BOOST_LOG_TRIVIAL(error) << "CrealityPrintAgent: File does not exist: " << local_path;
-        return false;
-    }
-
-    const std::string safe_filename = sanitize_filename(filename);
-
-    bool result = true;
-    std::string http_error;
-
-    // K2 firmware implements Creality's own upload endpoint; Moonraker's
-    // /server/files/upload answers 501 on it.
-    auto http = Http::post(join_url(base_url, "/upload/" + Http::url_encode(safe_filename)));
-    if (!api_key.empty())
-        http.header("Authorization", "Bearer " + api_key);
-    http.form_add_file("file", source_path.string(), safe_filename)
-        .timeout_connect(5)
-        .timeout_max(300)
-        .on_complete(
-            [](std::string /*body*/, unsigned status) { BOOST_LOG_TRIVIAL(debug) << "CrealityPrintAgent: file uploaded, HTTP " << status; })
-        .on_error([&](std::string /*body*/, std::string err, unsigned status) {
-            BOOST_LOG_TRIVIAL(error) << "CrealityPrintAgent: upload error: " << err << ", HTTP " << status;
-            http_error = err;
-            result     = false;
-        })
-        .on_progress([&](Http::Progress progress, bool& cancel) {
-            if (cancel_fn && cancel_fn()) {
-                cancel = true;
-                result = false;
-                return;
-            }
-            if (update_fn && progress.ultotal > 0)
-                update_fn(PrintingStageUpload, static_cast<int>((progress.ulnow * 100) / progress.ultotal), _u8L("Uploading..."));
-        })
-        .perform_sync();
-
-    if (!result) {
-        BOOST_LOG_TRIVIAL(error) << "CrealityPrintAgent: upload failed: " << http_error;
-        return false;
-    }
-    return true;
-}
-
 void CrealityPrintAgent::on_connection_established()
 {
     const ConnectionSnapshot connection       = get_connection_snapshot();
@@ -1587,6 +1548,11 @@ void CrealityPrintAgent::stop_telemetry()
     {
         std::lock_guard<std::mutex> lifecycle_lock(m_telemetry_lifecycle_mutex);
         m_telemetry_stop.store(true, std::memory_order_release);
+        {
+            std::lock_guard<std::mutex> abort_lock(m_telemetry_abort_mutex);
+            if (m_telemetry_abort)
+                m_telemetry_abort();
+        }
         if (m_telemetry_thread.joinable())
             m_telemetry_thread.join();
         m_telemetry_started.store(false, std::memory_order_release);
@@ -1632,6 +1598,14 @@ void CrealityPrintAgent::run_telemetry(ConnectionSnapshot connection, unsigned l
             // this remains gated by snapshot_pending, so silence cannot churn UI state.
             last_dispatch = std::chrono::steady_clock::now() - telemetry_dispatch_interval;
             BOOST_LOG_TRIVIAL(info) << "CrealityPrintAgent: telemetry connected to " << ws_url;
+
+            {
+                std::lock_guard<std::mutex> abort_lock(m_telemetry_abort_mutex);
+                m_telemetry_abort = [&ws]() {
+                    beast::error_code cancel_ec;
+                    beast::get_lowest_layer(ws).socket().cancel(cancel_ec);
+                };
+            }
 
             beast::flat_buffer buffer;
             bool snapshot_pending      = false;

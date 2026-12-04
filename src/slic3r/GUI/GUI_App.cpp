@@ -2565,9 +2565,20 @@ void GUI_App::init_networking_callbacks()
                 if (MachineObject* obj = m_device_manager->get_my_machine(dev_id)) {
                     obj->parse_json("lan", msg);
                     // Orca: skip it if it doesn't support subscription based filament sync
-                    if (this->m_device_manager->get_selected_machine() == obj &&
-                        m_agent->get_filament_sync_mode() == FilamentSyncMode::subscription) {
-                        GUI::wxGetApp().sidebar().load_ams_list(obj);
+                    if (this->m_device_manager->get_selected_machine() == obj) {
+                        if (m_agent->get_filament_sync_mode() == FilamentSyncMode::subscription) {
+                            GUI::wxGetApp().sidebar().load_ams_list(obj);
+                        } else if (m_agent->get_filament_sync_mode() == FilamentSyncMode::pull) {
+                            // A pull agent reports no slots by itself, so the status frames drive a
+                            // throttled refresh; without one the device page never learns the CFS
+                            // spools. Querying on every frame would be wasteful, hence the interval.
+                            static std::chrono::steady_clock::time_point last_pull{};
+                            const auto now = std::chrono::steady_clock::now();
+                            if (last_pull.time_since_epoch().count() == 0 || now - last_pull >= std::chrono::seconds(10)) {
+                                last_pull = now;
+                                GUI::wxGetApp().sidebar().load_ams_list(obj);
+                            }
+                        }
                     }
                 }
 

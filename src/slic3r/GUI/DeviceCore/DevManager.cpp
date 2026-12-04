@@ -1226,7 +1226,10 @@ namespace Slic3r
         }
         if (MachineObject* obj_ = get_selected_machine()) {
             GUI::wxGetApp().sidebar().update_sync_status(obj_);
-            if(m_agent->get_filament_sync_mode() == FilamentSyncMode::subscription)
+            // A pull-mode agent (HTTP/WebSocket, e.g. Creality) has no filament pushes of
+            // its own: load_ams_list() is what asks it for the slots, so it must run here
+            // for every agent that can supply filaments, not only for subscriptions.
+            if (m_agent->get_filament_sync_mode() != FilamentSyncMode::none)
             {
                 GUI::wxGetApp().sidebar().load_ams_list(obj_);
             }

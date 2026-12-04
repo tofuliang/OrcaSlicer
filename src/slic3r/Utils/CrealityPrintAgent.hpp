@@ -104,9 +104,6 @@ public:
                            const std::function<bool()>& cancelled) const override;
     int send_message_to_printer(std::string dev_id, std::string json_str, int qos, int flag) override;
     int disconnect_printer() override;
-    // K2 firmware uploads to /upload/<file> and does not implement Moonraker's
-    // /server/files/directory, so its free space is unknown rather than absent.
-    bool queries_free_space() const override { return false; }
 
     // Parse the boxsInfo JSON returned by CrealityPrint::query_boxes_info() into
     // a flat list of loaded slots, plus one entry per CFS box the printer reports.
@@ -159,12 +156,6 @@ public:
 
 private:
     void on_connection_established() override;
-    bool upload_gcode(const std::string& local_path,
-                      const std::string& filename,
-                      const std::string& base_url,
-                      const std::string& api_key,
-                      OnUpdateStatusFn update_fn,
-                      WasCancelledFn cancel_fn) override;
     // Persistent telemetry reader: subscribes to the K2 CuraPrint WebSocket
     // (ws://<ip>:9999) and pushes nozzle/bed/chamber/light readings into the
     // standard MachineObject::parse_json("lan", ...) pipeline via
@@ -212,6 +203,9 @@ private:
     std::atomic<bool> m_telemetry_stop{true};
     std::atomic<bool> m_telemetry_started{false};
     std::mutex m_telemetry_lifecycle_mutex;
+    // Cancels the pending telemetry read so stop_telemetry() does not wait for the deadline.
+    std::mutex m_telemetry_abort_mutex;
+    std::function<void()> m_telemetry_abort;
     std::mutex m_telemetry_mutex;
     nlohmann::json m_telemetry_state; // retained merged state
     std::string m_telemetry_dev_id;

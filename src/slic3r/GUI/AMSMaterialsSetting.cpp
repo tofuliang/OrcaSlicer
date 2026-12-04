@@ -75,8 +75,8 @@
 #include "DeviceCore/DevNozzleSystem.h" // DevNozzle / GetNozzleByPosId / GetNozzleRack
 #include "DeviceCore/DevNozzleRack.h"   // DevNozzleRack::IsSupported (rack gating)
 
-#define FILAMENT_MAX_TEMP       300
-#define FILAMENT_MIN_TEMP       120
+#define FILAMENT_MAX_TEMP 300
+#define FILAMENT_MIN_TEMP 120
 
 namespace Slic3r { namespace GUI {
 
@@ -101,7 +101,7 @@ private:
         // Clear the corners and previous paint before drawing colors over their transparency pattern.
         dc.SetBackground(wxBrush(GetBackgroundColour()));
         dc.Clear();
-        const wxRect rect = GetClientRect();
+        const wxRect rect          = GetClientRect();
         const double corner_radius = std::max(0.0, radius - border_width);
         draw_rounded_filament_swatch(dc, rect, m_colors, m_ctype == 0, corner_radius);
         dc.SetPen(wxPen(border_color.colorForStates(state_handler.states()), border_width, border_style));
@@ -128,7 +128,7 @@ static std::string float_to_string_with_precision(float value, int precision = 3
 static std::string colour_to_ams_string(const wxColour& color)
 {
     char col_buf[10];
-    sprintf(col_buf, "%02X%02X%02X%02X", (int)color.Red(), (int)color.Green(), (int)color.Blue(), (int)color.Alpha());
+    sprintf(col_buf, "%02X%02X%02X%02X", (int) color.Red(), (int) color.Green(), (int) color.Blue(), (int) color.Alpha());
     return col_buf;
 }
 
@@ -176,8 +176,8 @@ static std::vector<ColorPickerPopup::ColorItem> collect_preset_color_items(const
     if (!clr_query)
         return items;
 
-    auto* agent = wxGetApp().getAgent();
-    const std::string catalog_id = agent ? agent->from_orca_filament_id(filament_id) : filament_id;
+    auto* agent                     = wxGetApp().getAgent();
+    const std::string catalog_id    = agent ? agent->from_orca_filament_id(filament_id) : filament_id;
     FilamentColorCodes* color_codes = clr_query->GetFilaInfoMap(wxString::FromUTF8(catalog_id));
     if (!color_codes || !color_codes->GetFilamentColor2CodeMap())
         return items;
@@ -185,20 +185,20 @@ static std::vector<ColorPickerPopup::ColorItem> collect_preset_color_items(const
     std::set<std::string> seen;
     for (const auto& color_pair : *color_codes->GetFilamentColor2CodeMap()) {
         const FilamentColor& fila_color = color_pair.first;
-        FilamentColorCode* color_code = color_pair.second;
+        FilamentColorCode* color_code   = color_pair.second;
         if (!color_code || fila_color.GetColors().empty())
             continue;
 
         ColorPickerPopup::ColorItem item;
         item.ctype = fila_color.ColorCount() < 2 ? 2 : (fila_color.m_color_type == FilamentColor::ColorType::GRADIENT_CLR ? 0 : 1);
-        item.name = color_code->GetFilaColorName();
+        item.name  = color_code->GetFilaColorName();
 
         std::string key = std::to_string(item.ctype);
         for (const wxColour& color : fila_color.GetColors()) {
             item.colors.emplace_back(color);
             char rgba[9];
             std::snprintf(rgba, sizeof(rgba), "%02X%02X%02X%02X", static_cast<unsigned>(color.Red()), static_cast<unsigned>(color.Green()),
-                static_cast<unsigned>(color.Blue()), static_cast<unsigned>(color.Alpha()));
+                          static_cast<unsigned>(color.Blue()), static_cast<unsigned>(color.Alpha()));
             key += "|" + std::string(rgba);
         }
 
@@ -210,7 +210,7 @@ static std::vector<ColorPickerPopup::ColorItem> collect_preset_color_items(const
     return items;
 }
 
-AMSMaterialsSetting::AMSMaterialsSetting(wxWindow *parent, wxWindowID id)
+AMSMaterialsSetting::AMSMaterialsSetting(wxWindow* parent, wxWindowID id)
     : DPIDialog(parent, id, _L("AMS Materials Setting"), wxDefaultPosition, wxDefaultSize, wxCAPTION | wxCLOSE_BOX)
     , m_color_picker_popup(ColorPickerPopup(this))
 {
@@ -221,24 +221,24 @@ AMSMaterialsSetting::AMSMaterialsSetting(wxWindow *parent, wxWindowID id)
 void AMSMaterialsSetting::create()
 {
     SetBackgroundColour(*wxWHITE);
-    wxBoxSizer *m_sizer_main = new wxBoxSizer(wxVERTICAL);
+    wxBoxSizer* m_sizer_main = new wxBoxSizer(wxVERTICAL);
 
     m_panel_normal = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
     create_panel_normal(m_panel_normal);
     m_panel_kn = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
     create_panel_kn(m_panel_kn);
 
-    wxBoxSizer *m_sizer_button = new wxBoxSizer(wxHORIZONTAL);
+    wxBoxSizer* m_sizer_button = new wxBoxSizer(wxHORIZONTAL);
 
     m_sizer_button->Add(0, 0, 1, wxEXPAND, 0);
 
     // Orca: link to the Orca Slicer pressure-advance wiki (region-agnostic).
-    m_wiki_ctrl = new Button(this, "", "toolbar_wiki", 0, 15);
+    m_wiki_ctrl   = new Button(this, "", "toolbar_wiki", 0, 15);
     auto wiki_url = "https://www.orcaslicer.com/wiki/pressure_advance_calib";
     m_wiki_ctrl->SetToolTip(_L("Wiki Guide") + "\n" + wiki_url);
     m_wiki_ctrl->SetStyle(ButtonStyle::Confirm, ButtonType::Circle);
     m_wiki_ctrl->SetCanFocus(false);
-    m_wiki_ctrl->Bind(wxEVT_LEFT_DOWN, ([wiki_url](auto& e) {wxLaunchDefaultBrowser(wiki_url);}));
+    m_wiki_ctrl->Bind(wxEVT_LEFT_DOWN, ([wiki_url](auto& e) { wxLaunchDefaultBrowser(wiki_url); }));
 
     m_button_confirm = new Button(this, _L("Confirm"));
     m_button_confirm->SetStyle(ButtonStyle::Confirm, ButtonType::Choice);
@@ -262,8 +262,8 @@ void AMSMaterialsSetting::create()
     m_sizer_main->Add(m_panel_kn, 0, wxALL, FromDIP(2));
 
     m_sizer_main->Add(0, 0, 0, wxTOP, FromDIP(24));
-    m_sizer_main->Add(m_sizer_button, 0,  wxEXPAND | wxLEFT | wxRIGHT, FromDIP(20));
-    m_sizer_main->Add(0, 0, 0,  wxTOP, FromDIP(16));
+    m_sizer_main->Add(m_sizer_button, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(20));
+    m_sizer_main->Add(0, 0, 0, wxTOP, FromDIP(16));
 
     SetSizer(m_sizer_main);
     Layout();
@@ -274,30 +274,30 @@ void AMSMaterialsSetting::create()
         Layout();
         Fit();
         e.Skip();
-        });
+    });
     m_input_nozzle_min->GetTextCtrl()->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent& e) {
         input_min_finish();
         e.Skip();
-        });
+    });
     m_input_nozzle_min->GetTextCtrl()->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& e) {
         input_min_finish();
         e.Skip();
-        });
+    });
 
     m_input_nozzle_max->GetTextCtrl()->Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent& e) {
         warning_text->Hide();
         Layout();
         Fit();
         e.Skip();
-        });
+    });
     m_input_nozzle_max->GetTextCtrl()->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent& e) {
         input_max_finish();
         e.Skip();
-        });
+    });
     m_input_nozzle_max->GetTextCtrl()->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& e) {
         input_max_finish();
         e.Skip();
-        });
+    });
 
     Bind(wxEVT_PAINT, &AMSMaterialsSetting::paintEvent, this);
     Bind(EVT_SELECTED_COLOR, &AMSMaterialsSetting::on_picker_color, this);
@@ -311,8 +311,8 @@ void AMSMaterialsSetting::create()
     auto regroup_favorites = [this]() {
         if (!m_favorites_regroup || m_comboBox_filament->is_drop_down())
             return;
-        const FilamentInfos* info        = selected_filament_info();
-        const std::string    filament_id = info ? info->filament_id : std::string();
+        const FilamentInfos* info     = selected_filament_info();
+        const std::string filament_id = info ? info->filament_id : std::string();
         rebuild_filament_dropdown_items(filament_id);
     };
     m_comboBox_filament->Bind(wxEVT_LEFT_DOWN, [regroup_favorites](wxMouseEvent& e) {
@@ -350,6 +350,10 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
 
     m_comboBox_filament = new ::ComboBox(parent, wxID_ANY, wxEmptyString, wxDefaultPosition, AMS_MATERIALS_SETTING_COMBOX_WIDTH, 0, nullptr,
                                          wxCB_READONLY);
+    // Filament names (preset aliases and [CFS] vendor/name/type rows) are wider than the
+    // combo. Without content width the popup is clamped to the combo and every long name
+    // is ellipsized.
+    m_comboBox_filament->GetDropDown().SetUseContentWidth(true);
     m_star_filled = ScalableBitmap(this, "score_star_light", 16);
     m_star_empty  = ScalableBitmap(this, "score_star_outline", 16);
 
@@ -360,7 +364,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
                                         wxTE_CENTRE | wxTE_PROCESS_ENTER);
     m_readonly_filament->SetBorderColor(StateColor(std::make_pair(0xDBDBDB, (int) StateColor::Focused),
                                                    std::make_pair(0x009688, (int) StateColor::Hovered),
-        std::make_pair(0xDBDBDB, (int)StateColor::Normal)));
+                                                   std::make_pair(0xDBDBDB, (int) StateColor::Normal)));
     m_readonly_filament->SetFont(::Label::Body_14);
     m_readonly_filament->SetLabelColor(AMS_MATERIALS_SETTING_GREY800);
     m_readonly_filament->GetTextCtrl()->Bind(wxEVT_SET_FOCUS, [](auto& e) {});
@@ -401,7 +405,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
 
     m_sizer_temperature->Add(0, 0, 0, wxEXPAND, 0);
 
-    wxBoxSizer* sizer_other = new wxBoxSizer(wxVERTICAL);
+    wxBoxSizer* sizer_other     = new wxBoxSizer(wxVERTICAL);
     wxBoxSizer* sizer_tempinput = new wxBoxSizer(wxHORIZONTAL);
 
     m_input_nozzle_max = new ::TextInput(parent, wxEmptyString, wxEmptyString, wxEmptyString, wxDefaultPosition,
@@ -427,7 +431,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
     sizer_tempinput->Add(bitmap_max_degree, 0, wxALIGN_CENTER, 0);
 
     wxBoxSizer* sizer_temp_txt = new wxBoxSizer(wxHORIZONTAL);
-    auto m_title_max = new wxStaticText(parent, wxID_ANY, _L("max"), wxDefaultPosition, AMS_MATERIALS_SETTING_INPUT_SIZE);
+    auto m_title_max           = new wxStaticText(parent, wxID_ANY, _L("max"), wxDefaultPosition, AMS_MATERIALS_SETTING_INPUT_SIZE);
     m_title_max->SetForegroundColour(AMS_MATERIALS_SETTING_GREY800);
     m_title_max->SetFont(::Label::Body_13);
     auto m_title_min = new wxStaticText(parent, wxID_ANY, _L("min"), wxDefaultPosition, AMS_MATERIALS_SETTING_INPUT_SIZE);
@@ -453,7 +457,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
     warning_text->SetMinSize(wxSize(AMS_MATERIALS_SETTING_BODY_WIDTH, -1));
     warning_text->Hide();
 
-    m_panel_SN = new wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
+    m_panel_SN             = new wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
     wxBoxSizer* m_sizer_SN = new wxBoxSizer(wxVERTICAL);
     m_sizer_SN->AddSpacer(FromDIP(16));
 
@@ -477,7 +481,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
     m_panel_SN->Fit();
 
     wxBoxSizer* m_tip_sizer = new wxBoxSizer(wxHORIZONTAL);
-    m_tip_readonly = new Label(parent, "");
+    m_tip_readonly          = new Label(parent, "");
     m_tip_readonly->SetForegroundColour(*wxBLACK);
     m_tip_readonly->SetBackgroundColour(*wxWHITE);
     m_tip_readonly->SetMinSize(wxSize(FromDIP(380), -1));
@@ -501,16 +505,16 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
 
 void AMSMaterialsSetting::create_panel_kn(wxWindow* parent)
 {
-    auto sizer = new wxBoxSizer(wxVERTICAL);
+    auto sizer            = new wxBoxSizer(wxVERTICAL);
     auto cali_title_sizer = new wxBoxSizer(wxHORIZONTAL);
     // title
-    m_ratio_text   = new wxStaticText(parent, wxID_ANY, _L("Factors of Flow Dynamics Calibration"));
+    m_ratio_text = new wxStaticText(parent, wxID_ANY, _L("Factors of Flow Dynamics Calibration"));
     m_ratio_text->SetForegroundColour(wxColour(50, 58, 61));
     m_ratio_text->SetFont(Label::Head_14);
 
     cali_title_sizer->Add(m_ratio_text, 0, wxALIGN_CENTER_VERTICAL);
 
-    wxBoxSizer *m_sizer_cali_resutl = new wxBoxSizer(wxHORIZONTAL);
+    wxBoxSizer* m_sizer_cali_resutl = new wxBoxSizer(wxHORIZONTAL);
     // pa profile
     m_title_pa_profile = new wxStaticText(parent, wxID_ANY, _L("PA Profile"), wxDefaultPosition,
                                           wxSize(AMS_MATERIALS_SETTING_LABEL_WIDTH, -1), 0);
@@ -549,7 +553,7 @@ void AMSMaterialsSetting::create_panel_kn(wxWindow* parent)
 
     // n params input
     wxBoxSizer* n_sizer = new wxBoxSizer(wxHORIZONTAL);
-    m_n_param = new wxStaticText(parent, wxID_ANY, _L("Factor N"), wxDefaultPosition, wxDefaultSize, 0);
+    m_n_param           = new wxStaticText(parent, wxID_ANY, _L("Factor N"), wxDefaultPosition, wxDefaultSize, 0);
     m_n_param->SetFont(::Label::Body_13);
     m_n_param->SetForegroundColour(wxColour(50, 58, 61));
     m_n_param->Wrap(-1);
@@ -571,9 +575,9 @@ void AMSMaterialsSetting::create_panel_kn(wxWindow* parent)
     parent->SetSizer(sizer);
 }
 
-void AMSMaterialsSetting::paintEvent(wxPaintEvent &evt)
+void AMSMaterialsSetting::paintEvent(wxPaintEvent& evt)
 {
-    auto      size = GetSize();
+    auto size = GetSize();
     wxPaintDC dc(this);
     dc.SetPen(wxPen(StateColor::darkModeColorFor(wxColour("#000000")), 1, wxPENSTYLE_SOLID));
     dc.SetBrush(wxBrush(*wxTRANSPARENT_BRUSH));
@@ -683,21 +687,21 @@ void AMSMaterialsSetting::on_select_reset(wxCommandEvent& event)
 
     m_input_nozzle_min->GetTextCtrl()->SetValue("");
     m_input_nozzle_max->GetTextCtrl()->SetValue("");
-    ams_filament_id = "";
-    ams_setting_id = "";
-    m_filament_selection = -1;
-    wxString k_text = "0.000";
-    wxString n_text = "0.000";
-    m_filament_type = "";
+    ams_filament_id          = "";
+    ams_setting_id           = "";
+    m_filament_selection     = -1;
+    wxString k_text          = "0.000";
+    wxString n_text          = "0.000";
+    m_filament_type          = "";
     long nozzle_temp_min_int = 0;
     long nozzle_temp_max_int = 0;
-    wxColour color = *wxWHITE;
+    wxColour color           = *wxWHITE;
     char col_buf[10];
-    sprintf(col_buf, "%02X%02X%02X00", (int)color.Red(), (int)color.Green(), (int)color.Blue());
-    std::string color_str;  // reset use empty string
+    sprintf(col_buf, "%02X%02X%02X00", (int) color.Red(), (int) color.Green(), (int) color.Blue());
+    std::string color_str; // reset use empty string
 
-    std::string   selected_ams_id;
-    PresetBundle *preset_bundle = wxGetApp().preset_bundle;
+    std::string selected_ams_id;
+    PresetBundle* preset_bundle = wxGetApp().preset_bundle;
     if (preset_bundle) {
         const FilamentInfos* selected_info = selected_filament_info();
         for (auto it = preset_bundle->filaments.begin(); it != preset_bundle->filaments.end(); it++) {
@@ -709,7 +713,7 @@ void AMSMaterialsSetting::on_select_reset(wxCommandEvent& event)
     }
 
     if (obj) {
-        if(m_is_third){
+        if (m_is_third) {
             obj->command_ams_filament_settings(ams_id, slot_id, ams_filament_id, ams_setting_id, std::string(col_buf), m_filament_type,
                                                nozzle_temp_min_int, nozzle_temp_max_int);
         }
@@ -742,11 +746,11 @@ void AMSMaterialsSetting::on_select_reset(wxCommandEvent& event)
                     tray_id = VIRTUAL_TRAY_DEPUTY_ID;
                 }
             }
-            select_index_info.tray_id = tray_id;
-            select_index_info.ams_id = ams_id;
-            select_index_info.slot_id = slot_id;
+            select_index_info.tray_id         = tray_id;
+            select_index_info.ams_id          = ams_id;
+            select_index_info.slot_id         = slot_id;
             select_index_info.nozzle_diameter = obj->GetExtderSystem()->GetNozzleDiameter(0);
-            select_index_info.cali_idx = -1;
+            select_index_info.cali_idx        = -1;
             select_index_info.filament_id     = selected_ams_id;
             CalibUtils::select_PA_calib_result(select_index_info);
         }
@@ -761,13 +765,13 @@ void AMSMaterialsSetting::on_select_reset(wxCommandEvent& event)
 // the short alias) so the name / name_suffix rules match on the non-rack fleet (no unintended
 // activation of e.g. the PLA Glow rule).
 static DevFilaBlacklist::CheckResult sCheckFilamentInfo(PresetBundle* preset_bundle,
-                   MachineObject*     obj,
-                   int                ams_id,
-                   int                slot_id,
-                   const std::string& filament_id,
+                                                        MachineObject* obj,
+                                                        int ams_id,
+                                                        int slot_id,
+                                                        const std::string& filament_id,
                                                         const std::string& setting_id,
-                   std::string&       ams_filament_id,
-                   std::string&       ams_setting_id)
+                                                        std::string& ams_filament_id,
+                                                        std::string& ams_setting_id)
 {
     DevFilaBlacklist::CheckResult result;
     if (!preset_bundle || !obj)
@@ -787,12 +791,12 @@ static DevFilaBlacklist::CheckResult sCheckFilamentInfo(PresetBundle* preset_bun
         }
     }
     if (!fila_preset) {
-    for (auto it = preset_bundle->filaments.begin(); it != preset_bundle->filaments.end(); ++it) {
-        if (it->filament_id == filament_id) {
-            fila_preset = &(*it);
-            break;
+        for (auto it = preset_bundle->filaments.begin(); it != preset_bundle->filaments.end(); ++it) {
+            if (it->filament_id == filament_id) {
+                fila_preset = &(*it);
+                break;
+            }
         }
-    }
     }
     if (!fila_preset)
         return result;
@@ -845,7 +849,7 @@ static DevFilaBlacklist::CheckResult sCheckFilamentInfo(PresetBundle* preset_bun
     return result;
 }
 
-void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
+void AMSMaterialsSetting::on_select_ok(wxCommandEvent& event)
 {
     if (!obj)
         return;
@@ -855,48 +859,48 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
 
     // the combobox item
     const FilamentInfos* selected_info = selected_filament_info();
-    const std::string    filament_id   = selected_info ? selected_info->filament_id : std::string();
+    const std::string filament_id      = selected_info ? selected_info->filament_id : std::string();
     const bool selected_is_cfs         = selected_info ? selected_info->is_cfs : false;
 
     if (!selected_is_cfs) {
-    // check filament info (rack-gated per-nozzle blacklist evaluation)
-    PresetBundle* preset_bundle = wxGetApp().preset_bundle;
+        // check filament info (rack-gated per-nozzle blacklist evaluation)
+        PresetBundle* preset_bundle = wxGetApp().preset_bundle;
         const auto& fila_check_res  = sCheckFilamentInfo(preset_bundle, obj, ams_id, slot_id, filament_id,
                                                         selected_info ? selected_info->setting_id : std::string(), ams_filament_id,
                                                          ams_setting_id);
 
-    if (const auto& prohibit_items = fila_check_res.get_items_by_action("prohibition"); !prohibit_items.empty()) {
-        wxString info_msg;
+        if (const auto& prohibit_items = fila_check_res.get_items_by_action("prohibition"); !prohibit_items.empty()) {
+            wxString info_msg;
             for (const auto& item : prohibit_items) {
                 info_msg += item.info_msg + "\n";
             }
-        MessageDialog msg_wingow(nullptr, info_msg, _L("Error"), wxICON_WARNING | wxOK);
-        msg_wingow.ShowModal();
-        return;
-    }
-
-    if (const auto& warning_items = fila_check_res.get_items_by_action("warning"); !warning_items.empty()) {
-        std::vector<FilamentWarningInfo> infos;
-        for (const auto& item : warning_items) {
-            FilamentWarningInfo winfo;
-            winfo.info_msg = item.info_msg;
-            winfo.wiki_url = item.wiki_url;
-            infos.emplace_back(winfo);
+            MessageDialog msg_wingow(nullptr, info_msg, _L("Error"), wxICON_WARNING | wxOK);
+            msg_wingow.ShowModal();
+            return;
         }
-        FilamentWarningDialog msg_window(nullptr, _L("Warning"), infos);
-        msg_window.ShowModal();
-    }
+
+        if (const auto& warning_items = fila_check_res.get_items_by_action("warning"); !warning_items.empty()) {
+            std::vector<FilamentWarningInfo> infos;
+            for (const auto& item : warning_items) {
+                FilamentWarningInfo winfo;
+                winfo.info_msg = item.info_msg;
+                winfo.wiki_url = item.wiki_url;
+                infos.emplace_back(winfo);
+            }
+            FilamentWarningDialog msg_window(nullptr, _L("Warning"), infos);
+            msg_window.ShowModal();
+        }
     }
 
     wxString nozzle_temp_min = m_input_nozzle_min->GetTextCtrl()->GetValue();
-    auto     filament = m_comboBox_filament->GetValue();
+    auto filament            = m_comboBox_filament->GetValue();
 
     wxString nozzle_temp_max = m_input_nozzle_max->GetTextCtrl()->GetValue();
 
     long nozzle_temp_min_int, nozzle_temp_max_int;
     nozzle_temp_min.ToLong(&nozzle_temp_min_int);
     nozzle_temp_max.ToLong(&nozzle_temp_max_int);
-    wxColour color = m_clr_picker->m_colour;
+    wxColour color         = m_clr_picker->m_colour;
     std::string tray_color = colour_to_ams_string(color);
     std::vector<std::string> tray_colors;
     int tray_ctype = 2;
@@ -953,13 +957,13 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
         }
         if (tray) {
             tray->color = tray_color;
-            tray->cols = tray_colors;
+            tray->cols  = tray_colors;
             tray->ctype = tray_ctype;
             tray->set_hold_count();
         }
     }
 
-    //reset param
+    // reset param
     wxString k_text = m_input_k_val->GetTextCtrl()->GetValue();
     wxString n_text = m_input_n_val->GetTextCtrl()->GetValue();
 
@@ -969,7 +973,7 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
     const bool skip_k_validation = m_is_k2_cfs;
     if (!skip_k_validation && obj->cali_version <= -1 && (obj->get_printer_series() != PrinterSeries::SERIES_X1) &&
         !ExtrusionCalibration::check_k_validation(k_text)) {
-        wxString k_tips = wxString::Format(_L("Please input a valid value (K in %.1f~%.1f)"), MIN_PA_K_VALUE, MAX_PA_K_VALUE);
+        wxString k_tips  = wxString::Format(_L("Please input a valid value (K in %.1f~%.1f)"), MIN_PA_K_VALUE, MAX_PA_K_VALUE);
         wxString kn_tips = wxString::Format(_L("Please input a valid value (K in %.1f~%.1f, N in %.1f~%.1f)"), MIN_PA_K_VALUE,
                                             MAX_PA_K_VALUE, 0.6, 2.0);
         MessageDialog msg_dlg(nullptr, k_tips, wxEmptyString, wxICON_WARNING | wxOK);
@@ -999,17 +1003,17 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
 
         if (obj->cali_version >= 0) {
             PACalibIndexInfo select_index_info;
-            select_index_info.tray_id = vt_tray;
-            select_index_info.ams_id = ams_id;
-            select_index_info.slot_id = 0;
+            select_index_info.tray_id         = vt_tray;
+            select_index_info.ams_id          = ams_id;
+            select_index_info.slot_id         = 0;
             select_index_info.nozzle_diameter = obj->GetExtderSystem()->GetNozzleDiameter(0);
 
             auto cali_select_id = m_comboBox_cali_result->GetSelection();
             if (m_pa_profile_items.size() > 0 && cali_select_id >= 0) {
-                select_index_info.cali_idx = m_pa_profile_items[cali_select_id].cali_idx;
+                select_index_info.cali_idx    = m_pa_profile_items[cali_select_id].cali_idx;
                 select_index_info.filament_id = m_pa_profile_items[cali_select_id].filament_id;
             } else { // default item
-                select_index_info.cali_idx = -1;
+                select_index_info.cali_idx    = -1;
                 select_index_info.filament_id = ams_filament_id;
             }
 
@@ -1019,7 +1023,7 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
         }
     } else {
         int cali_tray_id = ams_id * 4 + slot_id;
-        double k = 0.0;
+        double k         = 0.0;
         try {
             k_text.ToDouble(&k);
         } catch (...) {
@@ -1035,14 +1039,14 @@ void AMSMaterialsSetting::on_select_ok(wxCommandEvent &event)
 
         if (obj->cali_version >= 0) {
             PACalibIndexInfo select_index_info;
-            select_index_info.tray_id = cali_tray_id;
-            select_index_info.ams_id = ams_id;
-            select_index_info.slot_id = slot_id;
+            select_index_info.tray_id         = cali_tray_id;
+            select_index_info.ams_id          = ams_id;
+            select_index_info.slot_id         = slot_id;
             select_index_info.nozzle_diameter = obj->GetExtderSystem()->GetNozzleDiameter(0);
 
             auto cali_select_id = m_comboBox_cali_result->GetSelection();
             if (m_pa_profile_items.size() > 0 && cali_select_id > 0) {
-                select_index_info.cali_idx = m_pa_profile_items[cali_select_id].cali_idx;
+                select_index_info.cali_idx    = m_pa_profile_items[cali_select_id].cali_idx;
                 select_index_info.filament_id = m_pa_profile_items[cali_select_id].filament_id;
             } else { // default item
                 select_index_info.cali_idx    = -1;
@@ -1061,7 +1065,7 @@ void AMSMaterialsSetting::on_select_close(wxCommandEvent& event) { Close(); }
 
 void AMSMaterialsSetting::set_color(wxColour color)
 {
-    //m_clrData->SetColour(color);
+    // m_clrData->SetColour(color);
     m_clr_picker->is_empty(false);
     m_clr_picker->set_color(color);
 
@@ -1087,7 +1091,7 @@ void AMSMaterialsSetting::set_empty_color(wxColour color)
 
 void AMSMaterialsSetting::set_colors(std::vector<wxColour> colors)
 {
-    //m_clrData->SetColour(color);
+    // m_clrData->SetColour(color);
     m_clr_picker->set_colors(colors);
 
     if (!colors.empty()) {
@@ -1123,11 +1127,11 @@ void AMSMaterialsSetting::on_picker_color(wxCommandEvent& event)
     set_colors(colors);
 }
 
-void AMSMaterialsSetting::on_clr_picker(wxMouseEvent &event)
+void AMSMaterialsSetting::on_clr_picker(wxMouseEvent& event)
 {
     if (m_view_only)
         return; // Orca: view-only disables color editing
-    if(!m_is_third)
+    if (!m_is_third)
         return;
 
     if (obj->is_in_printing() || obj->can_resume()) {
@@ -1181,7 +1185,7 @@ bool AMSMaterialsSetting::Show(bool show)
         m_button_confirm->Rescale(); // ORCA re applies size
         m_input_nozzle_max->GetTextCtrl()->SetSize(wxSize(-1, FromDIP(20)));
         m_input_nozzle_min->GetTextCtrl()->SetSize(wxSize(-1, FromDIP(20)));
-        //m_clr_picker->set_color(m_clr_picker->GetParent()->GetBackgroundColour());
+        // m_clr_picker->set_color(m_clr_picker->GetParent()->GetBackgroundColour());
 
         m_ratio_text->Show();
         m_wiki_ctrl->Show();
@@ -1200,7 +1204,7 @@ static void _collect_filament_info(const wxString& shown_name,
                                    std::unordered_map<wxString, wxString>& query_filament_types)
 {
     query_filament_vendors[shown_name] = from_u8(filament.config.get_filament_vendor());
-    query_filament_types[shown_name] = from_u8(filament.config.get_filament_type());
+    query_filament_types[shown_name]   = from_u8(filament.config.get_filament_type());
 }
 
 static const char* AMS_FAVORITE_FILAMENT_IDS_KEY = "ams_favorite_filament_ids";
@@ -1238,7 +1242,7 @@ void AMSMaterialsSetting::rebuild_filament_dropdown_items(const std::string& sel
 
     auto append_header = [&items, this](const wxString& label) {
         DropDown::Item item;
-        item.text = label;
+        item.text  = label;
         item.style = DD_ITEM_STYLE_SPLIT_ITEM | DD_ITEM_STYLE_DISABLED;
         items.push_back(item);
         m_filament_list_items.push_back(FilamentListItem{});
@@ -1251,6 +1255,9 @@ void AMSMaterialsSetting::rebuild_filament_dropdown_items(const std::string& sel
 
         DropDown::Item item;
         item.text = name;
+        // The combo and its popup can be narrower than a preset alias or a [CFS] row;
+        // the tooltip always carries the full name.
+        item.tip = name;
         items.push_back(item);
         m_filament_list_items.push_back(FilamentListItem{info_it->second, true});
     };
@@ -1258,7 +1265,7 @@ void AMSMaterialsSetting::rebuild_filament_dropdown_items(const std::string& sel
     // Favorites are listed again at the top under their own header. Without any, the list is the
     // plain filament list.
     const std::set<std::string> favorite_ids = load_favorite_filament_ids();
-    std::vector<wxString>       favorites;
+    std::vector<wxString> favorites;
     for (const wxString& name : m_sorted_filament_items) {
         auto info_it = map_filament_items.find(name);
         if (info_it != map_filament_items.end() && favorite_ids.count(info_it->second.filament_id) > 0)
@@ -1289,6 +1296,7 @@ void AMSMaterialsSetting::rebuild_filament_dropdown_items(const std::string& sel
     m_comboBox_filament->SetItems(items);
     update_favorite_stars();
     m_comboBox_filament->SetSelection(selection_idx);
+    m_comboBox_filament->SetToolTip(m_comboBox_filament->GetValue());
     m_favorites_regroup = false;
 }
 
@@ -1310,7 +1318,7 @@ void AMSMaterialsSetting::toggle_favorite_filament(const std::string& filament_i
         return;
 
     std::set<std::string> favorite_ids = load_favorite_filament_ids();
-    auto iter = favorite_ids.find(filament_id);
+    auto iter                          = favorite_ids.find(filament_id);
     if (iter == favorite_ids.end())
         favorite_ids.insert(filament_id);
     else
@@ -1398,8 +1406,8 @@ void AMSMaterialsSetting::Popup(wxString filament,
     m_input_n_val->GetTextCtrl()->SetValue(n);
 
     wxString bambu_filament_name;
-    std::unordered_map<wxString, wxString> query_filament_vendors;// some information for sort
-    std::unordered_map<wxString, wxString> query_filament_types;  //
+    std::unordered_map<wxString, wxString> query_filament_vendors; // some information for sort
+    std::unordered_map<wxString, wxString> query_filament_types;   //
     const bool cfs_metadata_complete = m_is_k2_cfs && !m_cfs_vendor.IsEmpty() && !m_cfs_name.IsEmpty() && !m_cfs_type.IsEmpty();
 
     std::set<std::string> filament_id_set;
@@ -1407,16 +1415,16 @@ void AMSMaterialsSetting::Popup(wxString filament,
     // The alias keyed map has to start empty: it is a member, so a stale alias left by an earlier
     // popup (a different printer, a different nozzle) would resolve to that printer's filament_id.
     map_filament_items.clear();
-    PresetBundle *        preset_bundle = wxGetApp().preset_bundle;
-    std::ostringstream    stream;
+    PresetBundle* preset_bundle = wxGetApp().preset_bundle;
+    std::ostringstream stream;
     // Defensive: this dialog is opened only from StatusPanel (BBL-only) today, so the fallback fires
     // only during the brief BBL startup window before firmware reports nozzle info. Without this,
     // the "0.0" lookup string returns an empty set and the filament dropdown goes blank.
     float machine_diameter = obj->GetExtderSystem()->GetNozzleDiameter(0);
     if (machine_diameter == 0.0f && preset_bundle) {
-        const ConfigOption *opt = preset_bundle->printers.get_selected_preset().config.option("nozzle_diameter");
+        const ConfigOption* opt = preset_bundle->printers.get_selected_preset().config.option("nozzle_diameter");
         if (opt) {
-            const auto &nd = static_cast<const ConfigOptionFloats *>(opt)->values;
+            const auto& nd = static_cast<const ConfigOptionFloats*>(opt)->values;
             if (!nd.empty())
                 machine_diameter = nd.size() > 1 ? nd[1] : nd[0];
         }
@@ -1434,7 +1442,7 @@ void AMSMaterialsSetting::Popup(wxString filament,
             const wxString alias = from_u8(preset_bundle->filaments.get_preset_alias(*filament_it, true));
             if (alias.empty())
                 continue;
-            const wxString &shown_name = alias;
+            const wxString& shown_name = alias;
 
             m_sorted_filament_items.push_back(shown_name);
             _collect_filament_info(shown_name, *filament_it, query_filament_vendors, query_filament_types);
@@ -1456,17 +1464,17 @@ void AMSMaterialsSetting::Popup(wxString filament,
 
                 // update if nozzle_temperature_range is found
                 const int variant_index = get_filament_variant_index(*filament_it, nozzle_diameter_str);
-                ConfigOption *opt_min = filament_it->config.option("nozzle_temperature_range_low");
+                ConfigOption* opt_min   = filament_it->config.option("nozzle_temperature_range_low");
                 if (opt_min) {
-                    ConfigOptionInts *opt_min_ints = dynamic_cast<ConfigOptionInts *>(opt_min);
+                    ConfigOptionInts* opt_min_ints = dynamic_cast<ConfigOptionInts*>(opt_min);
                     if (opt_min_ints) {
                         wxString text_nozzle_temp_min = wxString::Format("%d", opt_min_ints->get_at(variant_index));
                         m_input_nozzle_min->GetTextCtrl()->SetValue(text_nozzle_temp_min);
                     }
                 }
-                ConfigOption *opt_max = filament_it->config.option("nozzle_temperature_range_high");
+                ConfigOption* opt_max = filament_it->config.option("nozzle_temperature_range_high");
                 if (opt_max) {
-                    ConfigOptionInts *opt_max_ints = dynamic_cast<ConfigOptionInts *>(opt_max);
+                    ConfigOptionInts* opt_max_ints = dynamic_cast<ConfigOptionInts*>(opt_max);
                     if (opt_max_ints) {
                         wxString text_nozzle_temp_max = wxString::Format("%d", opt_max_ints->get_at(variant_index));
                         m_input_nozzle_max->GetTextCtrl()->SetValue(text_nozzle_temp_max);
@@ -1562,7 +1570,7 @@ void AMSMaterialsSetting::Popup(wxString filament,
         }
 
         m_button_reset->Show();
-        //m_button_confirm->Show();
+        // m_button_confirm->Show();
     }
 
     // Sort the filaments
@@ -1580,12 +1588,12 @@ void AMSMaterialsSetting::Popup(wxString filament,
         };
 
         // For each active filament preset, find its base filament alias and promote it in extruder order.
-        auto        bundle       = wxGetApp().preset_bundle;
+        auto bundle              = wxGetApp().preset_bundle;
         const auto& preset_names = bundle->filament_presets;
-        for (size_t i = preset_names.size(); i-- > 0; ) {
-            std::string wanted = preset_names[i];
+        for (size_t i = preset_names.size(); i-- > 0;) {
+            std::string wanted  = preset_names[i];
             const int sort_rank = -static_cast<int>(preset_names.size() - i);
-            
+
             const Preset* match = nullptr;
 
             do {
@@ -1607,47 +1615,47 @@ void AMSMaterialsSetting::Popup(wxString filament,
                 }
 
                 wanted = match->inherits();
-            } while (1); // Or loop while (match->alias.length() == 0) because existence of alias and inherits on a Preset seem to be exclusive
+            } while (
+                1); // Or loop while (match->alias.length() == 0) because existence of alias and inherits on a Preset seem to be exclusive
 
             if (!match) {
                 continue;
             }
 
-            BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << " Update filament rank to " + std::to_string(sort_rank) + " for preset Name: "
-                                    << match->name << " - Alias: " << match->alias;
+            BOOST_LOG_TRIVIAL(info) << __FUNCTION__
+                                    << " Update filament rank to " + std::to_string(sort_rank) + " for preset Name: " << match->name
+                                    << " - Alias: " << match->alias;
             selected_filament_ranks.insert_or_assign(from_u8(match->alias), sort_rank);
         }
-        
-        static const std::vector<wxString> sorted_vendors { "Generic" };
-        static const std::vector<wxString> sorted_types { "PLA", "PETG", "ABS", "TPU" };
+
+        static const std::vector<wxString> sorted_vendors{"Generic"};
+        static const std::vector<wxString> sorted_types{"PLA", "PETG", "ABS", "TPU"};
         auto priority_rank = [](const std::vector<wxString>& priorities, const wxString& value) {
-            const auto iter = std::find_if(priorities.begin(), priorities.end(), [&value](const wxString& priority) {
-                return priority.CmpNoCase(value) == 0;
-            });
+            const auto iter = std::find_if(priorities.begin(), priorities.end(),
+                                           [&value](const wxString& priority) { return priority.CmpNoCase(value) == 0; });
             return iter - priorities.begin();
         };
-        auto _filament_sorter = [&query_filament_vendors, &query_filament_types, &selected_filament_ranks, &priority_rank](const wxString& left, const wxString& right) -> bool
-        {
+        auto _filament_sorter = [&query_filament_vendors, &query_filament_types, &selected_filament_ranks,
+                                 &priority_rank](const wxString& left, const wxString& right) -> bool {
             const bool left_is_cfs  = left.StartsWith("[CFS]");
             const bool right_is_cfs = right.StartsWith("[CFS]");
             if (left_is_cfs != right_is_cfs)
                 return left_is_cfs;
             { // Compare selected filament order
-                const auto& iter1 = selected_filament_ranks.find(left);
+                const auto& iter1   = selected_filament_ranks.find(left);
                 int selected_order1 = (iter1 != selected_filament_ranks.end()) ? iter1->second : INT_MAX;
 
-                const auto& iter2 = selected_filament_ranks.find(right);
+                const auto& iter2   = selected_filament_ranks.find(right);
                 int selected_order2 = (iter2 != selected_filament_ranks.end()) ? iter2->second : INT_MAX;
-                if (selected_order1 != selected_order2)
-                {
+                if (selected_order1 != selected_order2) {
                     return selected_order1 < selected_order2;
                 }
             }
             { // Compare vendor
                 const wxString& vendor1 = query_filament_vendors.at(left);
                 const wxString& vendor2 = query_filament_vendors.at(right);
-                const auto      rank1   = priority_rank(sorted_vendors, vendor1);
-                const auto      rank2   = priority_rank(sorted_vendors, vendor2);
+                const auto rank1        = priority_rank(sorted_vendors, vendor1);
+                const auto rank2        = priority_rank(sorted_vendors, vendor2);
                 if (rank1 != rank2)
                     return rank1 < rank2;
 
@@ -1658,8 +1666,8 @@ void AMSMaterialsSetting::Popup(wxString filament,
             { // Compare type
                 const wxString& type1 = query_filament_types.at(left);
                 const wxString& type2 = query_filament_types.at(right);
-                const auto      rank1 = priority_rank(sorted_types, type1);
-                const auto      rank2 = priority_rank(sorted_types, type2);
+                const auto rank1      = priority_rank(sorted_types, type1);
+                const auto rank2      = priority_rank(sorted_types, type2);
                 if (rank1 != rank2)
                     return rank1 < rank2;
 
@@ -1757,7 +1765,7 @@ void AMSMaterialsSetting::post_select_event(int index)
     wxPostEvent(m_comboBox_filament, event);
 }
 
-void AMSMaterialsSetting::on_select_cali_result(wxCommandEvent &evt)
+void AMSMaterialsSetting::on_select_cali_result(wxCommandEvent& evt)
 {
     m_pa_cali_select_id = evt.GetSelection();
     if (m_pa_cali_select_id >= 0 && m_pa_cali_select_id < static_cast<int>(m_pa_profile_items.size())) {
@@ -1770,15 +1778,15 @@ void AMSMaterialsSetting::on_select_cali_result(wxCommandEvent &evt)
     }
 }
 
-int AMSMaterialsSetting::get_filament_variant_index(const Preset &filament, const std::string &nozzle_diameter_str)
+int AMSMaterialsSetting::get_filament_variant_index(const Preset& filament, const std::string& nozzle_diameter_str)
 {
-    PresetBundle *preset_bundle = wxGetApp().preset_bundle;
+    PresetBundle* preset_bundle = wxGetApp().preset_bundle;
     if (!obj || !preset_bundle)
         return 0;
     const std::set<std::string> printer_names =
         preset_bundle->get_printer_names_by_printer_type_and_nozzle(DevPrinterConfigUtil::get_printer_display_name(obj->printer_type),
                                                                     nozzle_diameter_str);
-    const Preset *printer = printer_names.empty() ? nullptr : preset_bundle->printers.find_preset(*printer_names.begin());
+    const Preset* printer = printer_names.empty() ? nullptr : preset_bundle->printers.find_preset(*printer_names.begin());
     if (!printer)
         return 0;
     const int extruder_id = obj->get_extruder_id_by_ams_id(std::to_string(ams_id));
@@ -1786,18 +1794,18 @@ int AMSMaterialsSetting::get_filament_variant_index(const Preset &filament, cons
                                                     DevNozzle::ToNozzleVolumeType(obj->GetExtderSystem()->GetNozzleFlowType(extruder_id)));
 }
 
-void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
+void AMSMaterialsSetting::on_select_filament(wxCommandEvent& evt)
 {
     // Get the flag whether to open the filament setting dialog from the device page
     int* from_printer = static_cast<int*>(m_comboBox_filament->GetClientData());
 
-    m_filament_type = "";
+    m_filament_type                    = "";
     ams_filament_id                    = "";
     ams_setting_id                     = "";
     m_selected_cfs_material            = false;
     const FilamentInfos* selected_info = selected_filament_info();
 
-        if (selected_info) {
+    if (selected_info) {
         m_selected_cfs_material = selected_info->is_cfs;
         m_filament_type         = selected_info->type;
         ams_filament_id         = selected_info->filament_id;
@@ -1809,21 +1817,21 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
             m_input_nozzle_min->GetTextCtrl()->SetValue(wxString::Format("%d", selected_info->nozzle_temp_min));
         if (selected_info->nozzle_temp_max > 0)
             m_input_nozzle_max->GetTextCtrl()->SetValue(wxString::Format("%d", selected_info->nozzle_temp_max));
-                }
+    }
 
     if (m_input_nozzle_min->GetTextCtrl()->GetValue().IsEmpty()) {
-         m_input_nozzle_min->GetTextCtrl()->SetValue("0");
+        m_input_nozzle_min->GetTextCtrl()->SetValue("0");
     }
     if (m_input_nozzle_max->GetTextCtrl()->GetValue().IsEmpty()) {
-         m_input_nozzle_max->GetTextCtrl()->SetValue("0");
+        m_input_nozzle_max->GetTextCtrl()->SetValue("0");
     }
 
     m_filament_selection = evt.GetSelection();
 
-    //reset cali
+    // reset cali
     int cali_select_idx = -1;
 
-    if ( !this->obj || m_filament_selection < 0 || !selected_info) {
+    if (!this->obj || m_filament_selection < 0 || !selected_info) {
         m_input_k_val->Enable(false);
         m_input_n_val->Enable(false);
         m_button_confirm->Disable(); // ORCA No need to change style
@@ -1834,14 +1842,14 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
         m_comboBox_filament->SetClientData(new int(0));
         return;
     } else {
-        m_button_confirm->Enable(true);  // ORCA No need to change style
+        m_button_confirm->Enable(true); // ORCA No need to change style
     }
 
     wxArrayString items;
     m_pa_profile_items.clear();
     m_comboBox_cali_result->SetValue(wxEmptyString);
 
-    auto get_cali_index = [this](const std::string& str) -> int{
+    auto get_cali_index = [this](const std::string& str) -> int {
         for (int i = 0; i < int(m_pa_profile_items.size()); ++i) {
             if (m_pa_profile_items[i].name == str)
                 return i;
@@ -1858,7 +1866,7 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
         dlg.ShowModal();
     }
 
-    NozzleFlowType nozzle_flow_type = obj->GetExtderSystem()->GetNozzleFlowType(extruder_id);
+    NozzleFlowType nozzle_flow_type     = obj->GetExtderSystem()->GetNozzleFlowType(extruder_id);
     NozzleVolumeType nozzle_volume_type = NozzleVolumeType::nvtStandard;
     if (nozzle_flow_type != NozzleFlowType::NONE_FLOWTYPE) {
         nozzle_volume_type = NozzleVolumeType(nozzle_flow_type - 1);
@@ -1867,7 +1875,7 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
     if (obj->cali_version >= 0) {
         // add default item
         PACalibResult default_item;
-        default_item.cali_idx = -1;
+        default_item.cali_idx    = -1;
         default_item.filament_id = ams_filament_id;
         if (obj->GetConfig()->SupportCalibrationPA_FlowAuto()) {
             default_item.k_value = -1;
@@ -1917,7 +1925,7 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
                 cali_select_idx = CalibUtils::get_selected_calib_idx(m_pa_profile_items, selected_tray->cali_idx);
                 if (cali_select_idx < 0) {
                     BOOST_LOG_TRIVIAL(info) << "extrusion_cali_status_error: cannot find pa profile, ams_id = " << ams_id
-                        << ", slot_id = " << slot_id << ", cali_idx = " << selected_tray->cali_idx;
+                                            << ", slot_id = " << slot_id << ", cali_idx = " << selected_tray->cali_idx;
                     cali_select_idx = 0;
                 }
                 m_comboBox_cali_result->SetSelection(cali_select_idx);
@@ -1930,19 +1938,16 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
         if (cali_select_idx >= 0) {
             m_input_k_val->GetTextCtrl()->SetValue(float_to_string_with_precision(m_pa_profile_items[cali_select_idx].k_value));
             m_input_n_val->GetTextCtrl()->SetValue(float_to_string_with_precision(m_pa_profile_items[cali_select_idx].n_coef));
-        }
-        else {
+        } else {
             m_input_k_val->GetTextCtrl()->SetValue(float_to_string_with_precision(m_pa_profile_items[0].k_value));
             m_input_n_val->GetTextCtrl()->SetValue(float_to_string_with_precision(m_pa_profile_items[0].n_coef));
         }
-    }
-    else {
+    } else {
         if (!ams_filament_id.empty()) {
-            //m_input_k_val->GetTextCtrl()->SetValue("0.00");
+            // m_input_k_val->GetTextCtrl()->SetValue("0.00");
             m_input_k_val->Enable(true);
-        }
-        else {
-            //m_input_k_val->GetTextCtrl()->SetValue("0.00");
+        } else {
+            // m_input_k_val->GetTextCtrl()->SetValue("0.00");
             m_input_k_val->Disable();
         }
     }
@@ -1950,7 +1955,7 @@ void AMSMaterialsSetting::on_select_filament(wxCommandEvent &evt)
     m_comboBox_filament->SetClientData(new int(0));
 }
 
-void AMSMaterialsSetting::on_dpi_changed(const wxRect &suggested_rect)
+void AMSMaterialsSetting::on_dpi_changed(const wxRect& suggested_rect)
 {
     m_input_nozzle_max->GetTextCtrl()->SetSize(wxSize(-1, FromDIP(20)));
     m_input_nozzle_min->GetTextCtrl()->SetSize(wxSize(-1, FromDIP(20)));
@@ -1959,9 +1964,9 @@ void AMSMaterialsSetting::on_dpi_changed(const wxRect &suggested_rect)
     degree->msw_rescale();
     bitmap_max_degree->SetBitmap(degree->bmp());
     bitmap_min_degree->SetBitmap(degree->bmp());
-    m_button_reset->Rescale(); // ORCA
+    m_button_reset->Rescale();   // ORCA
     m_button_confirm->Rescale(); // ORCA
-    m_button_close->Rescale(); // ORCA
+    m_button_close->Rescale();   // ORCA
     // An open list would keep the measurements of the old stars, so close it before replacing them.
     m_comboBox_filament->CloseDropdown();
     m_star_filled.msw_rescale();
@@ -1980,17 +1985,17 @@ ColorPicker::ColorPicker(wxWindow* parent, wxWindowID id, const wxPoint& pos /*=
 
     Bind(wxEVT_PAINT, &ColorPicker::paintEvent, this);
 
-    m_bitmap_border = create_scaled_bitmap("color_picker_border", nullptr, 25);
-    m_bitmap_border_dark = create_scaled_bitmap("color_picker_border_dark", nullptr, 25);
+    m_bitmap_border          = create_scaled_bitmap("color_picker_border", nullptr, 25);
+    m_bitmap_border_dark     = create_scaled_bitmap("color_picker_border_dark", nullptr, 25);
     m_bitmap_transparent_def = ScalableBitmap(this, "transparent_color_picker", 25);
-    m_bitmap_transparent = create_scaled_bitmap("transparent_color_picker", nullptr, 25);
+    m_bitmap_transparent     = create_scaled_bitmap("transparent_color_picker", nullptr, 25);
 }
 
-ColorPicker::~ColorPicker(){}
+ColorPicker::~ColorPicker() {}
 
 void ColorPicker::msw_rescale()
 {
-    m_bitmap_border = create_scaled_bitmap("color_picker_border", nullptr, 25);
+    m_bitmap_border      = create_scaled_bitmap("color_picker_border", nullptr, 25);
     m_bitmap_border_dark = create_scaled_bitmap("color_picker_border_dark", nullptr, 25);
     m_bitmap_transparent_def.msw_rescale();
 
@@ -2021,11 +2026,11 @@ void ColorPicker::paintEvent(wxPaintEvent& evt)
 void ColorPicker::render(wxDC& dc)
 {
 #ifdef __WXMSW__
-    wxSize     size = GetSize();
+    wxSize size = GetSize();
     wxMemoryDC memdc;
-    wxBitmap   bmp(size.x, size.y, 24);
+    wxBitmap bmp(size.x, size.y, 24);
     memdc.SelectObject(bmp);
-    memdc.Blit({ 0, 0 }, size, &dc, { 0, 0 });
+    memdc.Blit({0, 0}, size, &dc, {0, 0});
 
     {
         wxGCDC dc2(memdc);
@@ -2046,8 +2051,8 @@ void ColorPicker::render(wxDC& dc)
 
 void ColorPicker::doRender(wxDC& dc)
 {
-    wxSize     size = GetSize();
-    auto alpha = m_colour.Alpha();
+    wxSize size = GetSize();
+    auto alpha  = m_colour.Alpha();
     auto radius = m_show_full ? size.x / 2 - FromDIP(1) : size.x / 2;
     if (m_selected)
         radius -= FromDIP(1);
@@ -2057,7 +2062,7 @@ void ColorPicker::doRender(wxDC& dc)
             const wxRect rect(size.x / 2 - radius, size.y / 2 - radius, 2 * radius, 2 * radius);
             draw_rounded_filament_swatch(dc, rect, m_cols, true, radius);
         } else {
-            float ev_angle = 360.0 / m_cols.size();
+            float ev_angle      = 360.0 / m_cols.size();
             const float overlap = 2.0f;
             wxPoint center(size.x / 2, size.y / 2);
             dc.SetPen(*wxTRANSPARENT_PEN);
@@ -2066,20 +2071,20 @@ void ColorPicker::doRender(wxDC& dc)
             for (int i = 0; i < m_cols.size(); i++) {
                 dc.SetBrush(m_cols[i]);
                 float startAngle = 270.0f + i * ev_angle;
-                float endAngle = startAngle + ev_angle;
+                float endAngle   = startAngle + ev_angle;
                 dc.DrawEllipticArc(center.x - radius, center.y - radius, 2 * radius, 2 * radius, startAngle - overlap, endAngle + overlap);
             }
         }
     } else if (alpha == 0) {
         wxSize bmp_size = m_bitmap_transparent_def.GetBmpSize();
-        int center_x = (size.x - bmp_size.x) / 2;
-        int center_y = (size.y - bmp_size.y) / 2;
+        int center_x    = (size.x - bmp_size.x) / 2;
+        int center_y    = (size.y - bmp_size.y) / 2;
         dc.DrawBitmap(m_bitmap_transparent_def.bmp(), center_x, center_y);
     } else if (alpha != 254 && alpha != 255) {
         if (transparent_changed) {
             std::string rgb = (m_colour.GetAsString(wxC2S_HTML_SYNTAX)).ToStdString();
             if (rgb.size() == 9) {
-                //delete alpha value
+                // delete alpha value
                 rgb = rgb.substr(0, rgb.size() - 2);
             }
             float alpha_f = 0.7 * m_colour.Alpha() / 255.0;
@@ -2088,12 +2093,12 @@ void ColorPicker::doRender(wxDC& dc)
             std::string fill_replace = "fill-opacity=\"" + std::to_string(alpha_f);
             replace.push_back(fill_replace);
             m_bitmap_transparent = ScalableBitmap(this, "transparent_color_picker", 25, false, false, true, replace).bmp();
-            transparent_changed = false;
+            transparent_changed  = false;
         }
-            wxSize bmp_size = m_bitmap_transparent.GetSize();
-            int center_x = (size.x - bmp_size.x) / 2;
-            int center_y = (size.y - bmp_size.y) / 2;
-            dc.DrawBitmap(m_bitmap_transparent, center_x, center_y);
+        wxSize bmp_size = m_bitmap_transparent.GetSize();
+        int center_x    = (size.x - bmp_size.x) / 2;
+        int center_y    = (size.y - bmp_size.y) / 2;
+        dc.DrawBitmap(m_bitmap_transparent, center_x, center_y);
     } else {
         dc.SetPen(wxPen(m_colour));
         dc.SetBrush(wxBrush(m_colour));
@@ -2115,7 +2120,7 @@ void ColorPicker::doRender(wxDC& dc)
     if (m_is_empty) {
         dc.SetTextForeground(*wxBLACK);
         auto tsize = dc.GetTextExtent("?");
-        auto pot = wxPoint((size.x - tsize.x) / 2, (size.y - tsize.y) / 2);
+        auto pot   = wxPoint((size.x - tsize.x) / 2, (size.y - tsize.y) / 2);
         dc.DrawText("?", pot);
     }
 }
@@ -2151,11 +2156,11 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     SetBackgroundColour(wxColour(*wxWHITE));
 
     wxBoxSizer* m_sizer_main = new wxBoxSizer(wxVERTICAL);
-    wxBoxSizer* m_sizer_box = new wxBoxSizer(wxVERTICAL);
+    wxBoxSizer* m_sizer_box  = new wxBoxSizer(wxVERTICAL);
 
-    m_def_color_box = new StaticBox(this);
+    m_def_color_box         = new StaticBox(this);
     wxBoxSizer* m_sizer_ams = new wxBoxSizer(wxHORIZONTAL);
-    auto m_title_ams = new wxStaticText(m_def_color_box, wxID_ANY, _L("AMS"), wxDefaultPosition, wxDefaultSize, 0);
+    auto m_title_ams        = new wxStaticText(m_def_color_box, wxID_ANY, _L("AMS"), wxDefaultPosition, wxDefaultSize, 0);
     m_title_ams->SetFont(::Label::Body_14);
     m_title_ams->SetBackgroundColour(wxColour(238, 238, 238));
     m_sizer_ams->Add(m_title_ams, 0, wxALL, 5);
@@ -2169,12 +2174,12 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     m_def_color_box->SetBackgroundColor(StateColor(std::pair<wxColour, int>(wxColour(238, 238, 238), StateColor::Normal)));
     m_def_color_box->SetBorderColor(StateColor(std::pair<wxColour, int>(wxColour(238, 238, 238), StateColor::Normal)));
 
-    //ams
+    // ams
     m_ams_fg_sizer = new wxFlexGridSizer(0, 8, 0, 0);
     m_ams_fg_sizer->SetFlexibleDirection(wxBOTH);
     m_ams_fg_sizer->SetNonFlexibleGrowMode(wxFLEX_GROWMODE_SPECIFIED);
 
-    //other
+    // other
     m_other_fg_sizer = new wxFlexGridSizer(0, 8, 0, 0);
     m_other_fg_sizer->SetFlexibleDirection(wxBOTH);
     m_other_fg_sizer->SetNonFlexibleGrowMode(wxFLEX_GROWMODE_SPECIFIED);
@@ -2185,7 +2190,7 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
         cp->set_colors({col});
         cp->ctype = 2;
         cp->set_selected(false);
-        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238,238,238)));
+        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238, 238, 238)));
         m_color_pickers.push_back(cp);
         m_default_color_pickers.push_back(cp);
         m_other_fg_sizer->Add(cp, 0, wxALL, FromDIP(3));
@@ -2201,7 +2206,7 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     }
 
     wxBoxSizer* m_sizer_other = new wxBoxSizer(wxHORIZONTAL);
-    auto m_title_other = new wxStaticText(m_def_color_box, wxID_ANY, _L("Other Color"), wxDefaultPosition, wxDefaultSize, 0);
+    auto m_title_other        = new wxStaticText(m_def_color_box, wxID_ANY, _L("Other Color"), wxDefaultPosition, wxDefaultSize, 0);
     m_title_other->SetFont(::Label::Body_14);
     m_title_other->SetBackgroundColour(wxColour(238, 238, 238));
     m_sizer_other->Add(m_title_other, 0, wxALL, 5);
@@ -2211,9 +2216,9 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     other_line->SetBackgroundColour(wxColour("#CECECE"));
     m_sizer_other->Add(other_line, 1, wxALIGN_CENTER, 0);
 
-    //custom color
+    // custom color
     wxBoxSizer* m_sizer_custom = new wxBoxSizer(wxHORIZONTAL);
-    auto m_title_custom = new wxStaticText(m_def_color_box, wxID_ANY, _L("Custom Color"), wxDefaultPosition, wxDefaultSize, 0);
+    auto m_title_custom        = new wxStaticText(m_def_color_box, wxID_ANY, _L("Custom Color"), wxDefaultPosition, wxDefaultSize, 0);
     m_title_custom->SetFont(::Label::Body_14);
     m_title_custom->SetBackgroundColour(wxColour(238, 238, 238));
     auto custom_line = new wxPanel(m_def_color_box, wxID_ANY, wxDefaultPosition, wxSize(-1, 1), wxTAB_TRAVERSAL);
@@ -2232,7 +2237,7 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     m_custom_cp->Bind(wxEVT_ENTER_WINDOW, [this](auto& e) { SetCursor(wxCURSOR_HAND); });
     m_custom_cp->Bind(wxEVT_LEAVE_WINDOW, [this](auto& e) { SetCursor(wxCURSOR_ARROW); });
 
-    m_ts_bitmap_custom = ScalableBitmap(this, "ts_custom_color_picker", 25);
+    m_ts_bitmap_custom   = ScalableBitmap(this, "ts_custom_color_picker", 25);
     m_ts_stbitmap_custom = new wxStaticBitmap(m_custom_cp, wxID_ANY, m_ts_bitmap_custom.bmp());
 
     m_ts_stbitmap_custom->Bind(wxEVT_LEFT_DOWN, &ColorPickerPopup::on_custom_clr_picker, this);
@@ -2245,12 +2250,12 @@ ColorPickerPopup::ColorPickerPopup(wxWindow* parent) : PopupWindow(parent, wxBOR
     m_custom_cp->Layout();
 
     m_sizer_box->Add(0, 0, 0, wxTOP, FromDIP(10));
-    m_sizer_box->Add(m_sizer_ams, 1, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(10));
-    m_sizer_box->Add(m_ams_fg_sizer, 0, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(10));
-    m_sizer_box->Add(m_sizer_other, 1, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(10));
-    m_sizer_box->Add(m_other_fg_sizer, 0, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(10));
-    m_sizer_box->Add(m_sizer_custom, 0, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(10));
-    m_sizer_box->Add(m_custom_cp, 0, wxEXPAND|wxLEFT|wxRIGHT, FromDIP(16));
+    m_sizer_box->Add(m_sizer_ams, 1, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
+    m_sizer_box->Add(m_ams_fg_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
+    m_sizer_box->Add(m_sizer_other, 1, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
+    m_sizer_box->Add(m_other_fg_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
+    m_sizer_box->Add(m_sizer_custom, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
+    m_sizer_box->Add(m_custom_cp, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(16));
     m_sizer_box->Add(0, 0, 0, wxTOP, FromDIP(10));
 
     m_def_color_box->SetSizer(m_sizer_box);
@@ -2308,12 +2313,12 @@ ColorPickerPopup::ColorItem ColorPickerPopup::ColorItem::from_picker_selection(c
 void ColorPickerPopup::on_custom_clr_picker(wxMouseEvent& /*event*/)
 {
     const bool was_shown = IsShown();
-    bool confirmed = false;
+    bool confirmed       = false;
     std::optional<ColorItem> picker_color;
     {
         const ColorItem current{m_def_cols, m_def_ctype};
-        const auto exact = current.picker_selection(m_allow_multi_color);
-        const wxColour& first = m_def_cols.empty() ? m_def_col : m_def_cols.front();
+        const auto exact             = current.picker_selection(m_allow_multi_color);
+        const wxColour& first        = m_def_cols.empty() ? m_def_col : m_def_cols.front();
         const ColorSelection initial = exact ? *exact : ColorSelection{ColorRGBA(first.Red(), first.Green(), first.Blue(), first.Alpha())};
         // Snapshot the custom control's anchor before releasing the transient popup grab.
         ColorPickerDialog dialog(GetParent(), initial, {m_allow_multi_color, true, MAX_EDITABLE_COLORS}, !exact && m_def_cols.size() > 1,
@@ -2343,7 +2348,7 @@ void ColorPickerPopup::set_ams_colours(const std::vector<ColorItem>& ams)
 {
     m_ams_fg_sizer->Clear(false);
     if (m_ams_color_pickers.size() > 0) {
-        for (ColorPicker* col_pick:m_ams_color_pickers) {
+        for (ColorPicker* col_pick : m_ams_color_pickers) {
             std::vector<ColorPicker*>::iterator iter = find(m_color_pickers.begin(), m_color_pickers.end(), col_pick);
             if (iter != m_color_pickers.end()) {
                 col_pick->Hide();
@@ -2368,7 +2373,7 @@ void ColorPickerPopup::set_ams_colours(const std::vector<ColorItem>& ams)
         cp->ctype = item.colors.size() > 1 ? item.ctype : 2;
         cp->set_show_full(true);
         cp->set_selected(false);
-        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238,238,238)));
+        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238, 238, 238)));
         m_color_pickers.push_back(cp);
         m_ams_color_pickers.push_back(cp);
         m_ams_fg_sizer->Add(cp, 0, wxALL, FromDIP(3));
@@ -2414,7 +2419,7 @@ void ColorPickerPopup::set_preset_colours(const std::vector<ColorItem>& preset_c
         cp->ctype = item.colors.size() > 1 ? item.ctype : 2;
         cp->set_show_full(true);
         cp->set_selected(false);
-        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238,238,238)));
+        cp->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(238, 238, 238)));
         if (!item.name.empty()) {
             cp->SetToolTip(item.name);
         }
@@ -2451,7 +2456,7 @@ void ColorPickerPopup::set_def_colour(wxColour col, std::vector<wxColour> cols, 
     if (cols.empty()) {
         cols.push_back(col);
     }
-    m_def_cols = cols;
+    m_def_cols  = cols;
     m_def_ctype = m_def_cols.size() > 1 ? ctype : 2;
 
     for (ColorPicker* cp : m_color_pickers) {

@@ -87,8 +87,6 @@ public:
 
     // Pull-mode agent (on-demand filament sync)
     FilamentSyncMode get_filament_sync_mode() const override { return FilamentSyncMode::pull; }
-    // Uploads go over HTTP, whose auth is validated by the real transfer
-    bool requires_upload_check() const override { return false; }
     bool fetch_filament_info(std::string dev_id, FilamentSyncMode sync_mode = FilamentSyncMode::pull) override;
 
     // JSON helper methods
@@ -161,12 +159,7 @@ protected:
 
     void build_ams_payload(int ams_count, int max_lane_index, const std::vector<AmsTrayData>& trays);
     // Unit name shown for a filament system; empty keeps the default AMS Lite label.
-    virtual std::string ams_unit_name(int /*ams_id*/) const { return {}; }
-    // Whether the printer answers Moonraker's /server/files/directory for the gcodes root.
-    // A printer that accepts uploads without implementing the directory listing cannot
-    // report free space, and must not be treated as having no storage.
-    virtual bool queries_free_space() const { return true; }
-    // Called on the connection worker once the printer answered and the connection is
+    virtual std::string ams_unit_name(int /*ams_id*/) const { return {}; }    // Called on the connection worker once the printer answered and the connection is
     // published as connected, so device_info (including model_id) is populated by then.
     virtual void on_connection_established() {}
     void build_ams_payload(int ams_count, int max_lane_index, const std::vector<AmsTrayData>& trays, DevAmsType ams_type);

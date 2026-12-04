@@ -709,10 +709,8 @@ void MoonrakerPrinterAgent::build_ams_payload(int ams_count,
     for (int ams_id = 0; ams_id < ams_count; ++ams_id)
         ams_unit_names.push_back(ams_unit_name(ams_id));
 
-    // A printer without the files API cannot report free space; its uploads are taken to land
-    // on internal storage, so it must not be published as having no card.
     const auto commit = [ams_count, max_lane_index, trays, ams_type, ams_unit_names,
-                         has_free_storage = has_storage.load() || !queries_free_space(), dev_id = connection.info.dev_id,
+                         has_free_storage = has_storage.load(), dev_id = connection.info.dev_id,
                          model_id = connection.info.model_id, printer_type = std::move(printer_type),
                          connection_state = std::weak_ptr<ConnectionState>(connection.state), generation = connection.generation,
                          main_thread_commit_hook = std::move(main_thread_commit_hook)]() {
@@ -2356,10 +2354,6 @@ void MoonrakerPrinterAgent::dispatch_status(const std::string& dev_id)
 
 bool MoonrakerPrinterAgent::refresh_storage(const std::string& base_url, const std::string& api_key)
 {
-    // Printers that upload without answering the files API would log a 404 on every check
-    if (!queries_free_space())
-        return false;
-
     bool has_free = false;
     std::string error;
     // Storage that could not be checked counts as unavailable
@@ -2435,9 +2429,8 @@ nlohmann::json MoonrakerPrinterAgent::build_print_payload_locked() const
     // Bit 3 = 220V voltage, bit 4 = auto recovery, etc.
     // This is acceptable for Moonraker (no AMS, different feature set)
     // Every push sets the storage state twice, from "sdcard" and then from home_flag bits 8-9,
-    // so both must report it or the send dialog blocks. A printer that cannot answer the
-    // free-space query is assumed to have usable storage instead of none.
-    const bool storage         = has_storage.load() || !queries_free_space();
+    // so both must report it or the send dialog blocks.
+    const bool storage         = has_storage.load();
     payload["print"]["sdcard"] = storage;
     int home_flag              = (storage ? DevStorage::HAS_SDCARD_NORMAL : DevStorage::NO_SDCARD) << 8;
     if (status_cache.contains("toolhead") && status_cache["toolhead"].contains("homed_axes")) {
