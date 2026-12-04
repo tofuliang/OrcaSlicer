@@ -21,7 +21,9 @@
         },
         "model_id": "F012",
         "printer_type": "F012",
-        "compatible_machine": [],
+        "compatible_machine": [
+            "Creality_K2_Pro"
+        ],
         "printer_use_ams_image": "ams_icon",
         "use_ams_type": "generic",
         "printer_series": "series_k2",
