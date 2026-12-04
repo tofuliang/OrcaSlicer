@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include "DevFan.h"
 #include <string>
 #include <vector>
@@ -38,7 +39,7 @@ void Slic3r::DevFan::converse_to_duct(bool is_suppt_part_fun, bool is_suppt_aux_
          m_air_duct_data.parts.push_back(aux_fan);
      }
 
-     if (is_suppt_aux_fun) {
+    if (is_suppt_cham_fun) {
          AirParts chamber_fan;
          chamber_fan.type        = int(AirDuctType::AIR_FAN_TYPE);
          chamber_fan.id          = int(AIR_FUN::FAN_CHAMBER_0_IDX);
@@ -48,6 +49,29 @@ void Slic3r::DevFan::converse_to_duct(bool is_suppt_part_fun, bool is_suppt_aux_
          chamber_fan.range_end   = 100;
          m_air_duct_data.parts.push_back(chamber_fan);
      }
+}
+
+void Slic3r::DevFan::ensure_duct_parts(bool is_suppt_part_fun, bool is_suppt_aux_fun, bool is_suppt_cham_fun)
+{
+    const auto has_part = [this](int id) {
+        return std::any_of(m_air_duct_data.parts.begin(), m_air_duct_data.parts.end(), [id](const AirParts& part) { return part.id == id; });
+    };
+    const auto append_part = [this](int id) {
+        AirParts part;
+        part.type        = int(AirDuctType::AIR_FAN_TYPE);
+        part.id          = id;
+        part.func        = id;
+        part.state       = 0;
+        part.range_start = 0;
+        part.range_end   = 100;
+        m_air_duct_data.parts.push_back(part);
+    };
+    if (is_suppt_part_fun && !has_part(int(AIR_FUN::FAN_COOLING_0_AIRDOOR)))
+        append_part(int(AIR_FUN::FAN_COOLING_0_AIRDOOR));
+    if (is_suppt_aux_fun && !has_part(int(AIR_FUN::FAN_REMOTE_COOLING_0_IDX)))
+        append_part(int(AIR_FUN::FAN_REMOTE_COOLING_0_IDX));
+    if (is_suppt_cham_fun && !has_part(int(AIR_FUN::FAN_CHAMBER_0_IDX)))
+        append_part(int(AIR_FUN::FAN_CHAMBER_0_IDX));
 }
 
 // Old protocol

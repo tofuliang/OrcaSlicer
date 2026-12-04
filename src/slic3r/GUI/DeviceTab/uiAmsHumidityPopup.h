@@ -11,8 +11,10 @@
 #include "slic3r/GUI/Widgets/PopupWindow.hpp"
 
 #include "slic3r/GUI/wxExtensions.hpp"
+#include <slic3r/GUI/DeviceCore/DevDefs.h>
 #include <string>
 #include <wx/sizer.h>
+#include <wx/string.h>
 
 //Previous defintions
 class wxGrid;
@@ -22,12 +24,15 @@ namespace Slic3r { namespace GUI {
 struct uiAmsHumidityInfo
 {
     std::string ams_id;
-    AMSModel ams_type; // Orca: GUI-layer AMS enum; consumer (AMSItem.cpp) assigns an AMSModel
+    AMSModel ams_type = AMSModel::GENERIC_AMS; // Orca: GUI-layer AMS enum; consumer (AMSItem.cpp) assigns an AMSModel
     int humidity_display_idx = -1;
     int humidity_percent = -1;
-    float current_temperature;
+    float current_temperature = INVALID_AMS_TEMPERATURE;
     int left_dry_time = -1;
 };
+
+// Orca: renders the AMS temperature, or "--" when the reading is unavailable.
+wxString format_ams_temperature(float current_temperature);
 
 /// </summary>
 /// Note: The popup of DevAms Humidity with percentage and dry time
@@ -59,7 +64,7 @@ private:
     int m_humidity_level   = 0;
     int m_humidity_percent = 0;
     int m_left_dry_time    = 0;
-    float m_current_temperature = 0;
+    float m_current_temperature = INVALID_AMS_TEMPERATURE;
 
     // Bitmap
     ScalableBitmap drying_img;

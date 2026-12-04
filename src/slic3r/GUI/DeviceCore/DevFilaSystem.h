@@ -61,7 +61,8 @@ public:
     std::string              setting_id;          // tray_info_idx, map to the filament_id
     std::string              filament_setting_id; // setting_id
     std::string              m_fila_type;
-    std::string              sub_brands;
+    std::string vendor;     // firmware material vendor
+    std::string sub_brands; // firmware material name
     std::string              color;
     std::vector<std::string> cols;
     std::string              weight;

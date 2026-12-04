@@ -106,6 +106,7 @@
 #include "DeviceCore/DevStorage.h"
 
 #include "DeviceCore/DevConfig.h"
+#include "DeviceCore/DevChamber.h"
 #include "DeviceCore/DevManager.h"
 #include "DeviceCore/DevPrintTaskInfo.h"
 
@@ -3292,13 +3293,12 @@ void StatusPanel::update_temp_ctrl(MachineObject *obj)
         }
     }
 
-    // support current temp for chamber
-    if (obj->get_printer_series() == PrinterSeries::SERIES_X1)
-    {
+    // DeviceCore configuration, not the legacy printer-series enum, determines
+    // whether this device exposes a chamber sensor. K2 is not SERIES_X1.
+    const bool show_chamber_temp = obj->GetChamber() && obj->GetChamber()->SupportChamberTempDisplay();
+    if (show_chamber_temp) {
         m_tempCtrl_chamber->SetCurrTemp(obj->chamber_temp);
-    }
-    else
-    {
+    } else {
         m_tempCtrl_chamber->SetCurrTemp(TEMP_BLANK_STR);
     }
 
@@ -4696,6 +4696,17 @@ void StatusPanel::on_filament_edit(wxCommandEvent &event)
         m_filament_setting_dlg->obj = obj;
         // Orca: 2D mode (laser/cut) only allows viewing filament info, not editing
         m_filament_setting_dlg->m_view_only = !obj->is_fdm_type();
+        m_filament_setting_dlg->ams_id      = event.GetInt();
+        m_filament_setting_dlg->slot_id     = event.GetString().IsEmpty() ? 0 : std::stoi(event.GetString().ToStdString());
+        m_filament_setting_dlg->ams_filament_id.clear();
+        m_filament_setting_dlg->ams_setting_id.clear();
+        m_filament_setting_dlg->m_filament_type.clear();
+        m_filament_setting_dlg->m_is_third  = false;
+        m_filament_setting_dlg->m_is_k2_cfs = false;
+        m_filament_setting_dlg->m_cfs_vendor.clear();
+        m_filament_setting_dlg->m_cfs_name.clear();
+        m_filament_setting_dlg->m_cfs_type.clear();
+        m_filament_setting_dlg->m_cfs_firmware_id.clear();
 
         int ams_id = event.GetInt();
         int slot_id = event.GetString().IsEmpty() ? 0 : std::stoi(event.GetString().ToStdString());
@@ -4712,40 +4723,40 @@ void StatusPanel::on_filament_edit(wxCommandEvent &event)
             wxString    n_val;
 
             auto tray = obj->GetFilaSystem()->GetAmsTray(std::to_string(ams_id), std::to_string(slot_id));
-            if (tray)
-            {
+            if (tray) {
                 k_val = wxString::Format("%.3f", tray->k);
                 n_val = wxString::Format("%.3f", tray->n);
                 wxColor color = DevAmsTray::decode_color(tray->color);
-                // m_filament_setting_dlg->set_color(color);
-
                 std::vector<wxColour> cols;
-                for (auto col : tray->cols) { cols.push_back(DevAmsTray::decode_color(col)); }
+                for (auto col : tray->cols)
+                    cols.push_back(DevAmsTray::decode_color(col));
                 m_filament_setting_dlg->set_ctype(tray->ctype);
-                m_filament_setting_dlg->ams_filament_id = tray->setting_id;
-
+                m_filament_setting_dlg->ams_filament_id = tray->filament_setting_id.empty() ? tray->setting_id : tray->filament_setting_id;
                 if (m_filament_setting_dlg->ams_filament_id.empty())
-                {
                     m_filament_setting_dlg->set_empty_color(color);
-                }
-                else
-                {
+                else {
                     m_filament_setting_dlg->set_color(color);
                     m_filament_setting_dlg->set_colors(cols);
                 }
-
+                const bool is_k2_model = obj->printer_type == "F008" || obj->printer_type == "F012" || obj->printer_type == "F021" ||
+                                         obj->printer_type == "F022";
                 m_filament_setting_dlg->m_is_third = !DevFilaSystem::IsBBL_Filament(tray->tag_uid);
-                if (!m_filament_setting_dlg->m_is_third)
-                {
+                m_filament_setting_dlg->m_is_k2_cfs  = is_k2_model && (!tray->vendor.empty() || !tray->sub_brands.empty());
+                m_filament_setting_dlg->m_cfs_vendor = tray->vendor;
+                m_filament_setting_dlg->m_cfs_name   = tray->sub_brands;
+                m_filament_setting_dlg->m_cfs_type   = tray->m_fila_type;
+                if (!m_filament_setting_dlg->m_is_third) {
                     sn_number = tray->uuid;
                     filament = tray->sub_brands;
                     temp_max = tray->nozzle_temp_max;
                     temp_min = tray->nozzle_temp_min;
                 }
             }
-
             m_filament_setting_dlg->Move(wxPoint(current_position_x, current_position_y));
-            m_filament_setting_dlg->Popup(filament, sn_number, temp_min, temp_max, k_val, n_val);
+            m_filament_setting_dlg->Popup(filament, sn_number, temp_min, temp_max, k_val, n_val,
+                                          from_u8(tray ? tray->vendor : std::string()), from_u8(tray ? tray->sub_brands : std::string()),
+                                          from_u8(tray ? tray->m_fila_type : std::string()),
+                                          from_u8(tray ? tray->setting_id : std::string()));
         } catch (...) {
             ;
         }
@@ -4766,6 +4777,13 @@ void StatusPanel::on_ext_spool_edit(wxCommandEvent &event)
         m_filament_setting_dlg->obj = obj;
         // Orca: 2D mode (laser/cut) only allows viewing filament info, not editing
         m_filament_setting_dlg->m_view_only = !obj->is_fdm_type();
+        m_filament_setting_dlg->ams_filament_id.clear();
+        m_filament_setting_dlg->ams_setting_id.clear();
+        m_filament_setting_dlg->m_filament_type.clear();
+        m_filament_setting_dlg->m_cfs_vendor.clear();
+        m_filament_setting_dlg->m_cfs_name.clear();
+        m_filament_setting_dlg->m_cfs_type.clear();
+        m_filament_setting_dlg->m_cfs_firmware_id.clear();
 
         int ams_id                     = event.GetInt();
         int slot_id                    = event.GetString().IsEmpty() ? 0 : std::stoi(event.GetString().ToStdString());
@@ -4773,6 +4791,11 @@ void StatusPanel::on_ext_spool_edit(wxCommandEvent &event)
         m_filament_setting_dlg->ams_id = ams_id;
         m_filament_setting_dlg->slot_id  = slot_id;
         int nozzle_index = ams_id == VIRTUAL_TRAY_MAIN_ID ? 0 : 1;
+        const bool is_k2_model          = obj->printer_type == "F008" || obj->printer_type == "F012" || obj->printer_type == "F021" ||
+                                 obj->printer_type == "F022";
+        m_filament_setting_dlg->m_is_third  = !DevFilaSystem::IsBBL_Filament(obj->vt_slot[nozzle_index].tag_uid);
+        m_filament_setting_dlg->m_is_k2_cfs = is_k2_model && (!obj->vt_slot[nozzle_index].vendor.empty() ||
+                                                              !obj->vt_slot[nozzle_index].sub_brands.empty());
 
         try {
             std::string sn_number;
@@ -4784,23 +4807,19 @@ void StatusPanel::on_ext_spool_edit(wxCommandEvent &event)
             k_val                                   = wxString::Format("%.3f", obj->vt_slot[nozzle_index].k);
             n_val                                   = wxString::Format("%.3f", obj->vt_slot[nozzle_index].n);
             wxColor color                           = DevAmsTray::decode_color(obj->vt_slot[nozzle_index].color);
-            m_filament_setting_dlg->ams_filament_id = obj->vt_slot[nozzle_index].setting_id;
-
             std::vector<wxColour> cols;
-            for (auto col : obj->vt_slot[nozzle_index].cols) {
+            for (const auto& col : obj->vt_slot[nozzle_index].cols)
                 cols.push_back(DevAmsTray::decode_color(col));
-            }
+            m_filament_setting_dlg->ams_filament_id = obj->vt_slot[nozzle_index].filament_setting_id.empty() ?
+                                                          obj->vt_slot[nozzle_index].setting_id :
+                                                          obj->vt_slot[nozzle_index].filament_setting_id;
             m_filament_setting_dlg->set_ctype(obj->vt_slot[nozzle_index].ctype);
-
-            if (m_filament_setting_dlg->ams_filament_id.empty()) {
+            if (m_filament_setting_dlg->ams_filament_id.empty())
                 m_filament_setting_dlg->set_empty_color(color);
-            }
             else {
                 m_filament_setting_dlg->set_color(color);
                 m_filament_setting_dlg->set_colors(cols);
             }
-
-            m_filament_setting_dlg->m_is_third = !DevFilaSystem::IsBBL_Filament(obj->vt_slot[nozzle_index].tag_uid);
             if (!m_filament_setting_dlg->m_is_third) {
                 sn_number = obj->vt_slot[nozzle_index].uuid;
                 filament  = obj->vt_slot[nozzle_index].sub_brands;
@@ -4809,7 +4828,9 @@ void StatusPanel::on_ext_spool_edit(wxCommandEvent &event)
             }
 
             m_filament_setting_dlg->Move(wxPoint(current_position_x,current_position_y));
-            m_filament_setting_dlg->Popup(filament, sn_number, temp_min, temp_max, k_val, n_val);
+            m_filament_setting_dlg->Popup(filament, sn_number, temp_min, temp_max, k_val, n_val, from_u8(obj->vt_slot[nozzle_index].vendor),
+                                          from_u8(obj->vt_slot[nozzle_index].sub_brands), from_u8(obj->vt_slot[nozzle_index].m_fila_type),
+                                          from_u8(obj->vt_slot[nozzle_index].setting_id));
         }
         catch (...) {
             ;
@@ -5056,11 +5077,12 @@ void StatusPanel::on_nozzle_fan_switch(wxCommandEvent &event)
         m_fan_control_popup = nullptr;
     }
 
-    if (!obj) { return; }
-    if (obj->GetFan()->GetAirDuctData().modes.empty())
-    {
-        obj->GetFan()->converse_to_duct(true, obj->GetFan()->GetSupportAuxFanData(), obj->GetFan()->GetSupportChamberFan());
+    if (!obj) {
+        return;
     }
+    const auto fan_data = obj->GetFan()->GetAirDuctData();
+    if (fan_data.modes.empty() && fan_data.parts.empty())
+        obj->GetFan()->converse_to_duct(true, obj->GetFan()->GetSupportAuxFanData(), obj->GetFan()->GetSupportChamberFan());
 
     m_fan_control_popup = new FanControlPopupNew(this, obj, obj->GetFan()->GetAirDuctData());
 
@@ -5096,7 +5118,10 @@ void StatusPanel::on_lamp_switch(wxCommandEvent &event)
         obj->GetLamp()->CtrlSetChamberLight(DevLamp::LIGHT_EFFECT_ON);
     } else {
         if (obj->GetLamp()->HasLampCloseRecheck()){
-            MessageDialog msg_dlg(nullptr, _L("Turning off the lights during the task will cause the failure of AI monitoring, like spaghetti detection. Please choose carefully."), wxEmptyString, wxICON_WARNING | wxOK | wxCANCEL);
+            MessageDialog msg_dlg(nullptr,
+                                  _L("Turning off the lights during the task will cause the failure of AI monitoring, like spaghetti "
+                                     "detection. Please choose carefully."),
+                                  wxEmptyString, wxICON_WARNING | wxOK | wxCANCEL);
             msg_dlg.SetButtonLabel(wxID_OK, _L("Keep it On"));
             msg_dlg.SetButtonLabel(wxID_CANCEL, _L("Turn it Off"));
             if (msg_dlg.ShowModal() != wxID_CANCEL) {
