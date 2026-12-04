@@ -1506,6 +1506,31 @@ int CrealityPrintAgent::disconnect_printer()
     return MoonrakerPrinterAgent::disconnect_printer();
 }
 
+bool CrealityPrintAgent::print_uploaded_file(const PrintParams& params, const std::string& filename)
+{
+    const ConnectionSnapshot connection = get_connection_snapshot();
+    if (connection.info.dev_ip.empty() || (!params.dev_id.empty() && connection.info.dev_id != params.dev_id))
+        return false;
+
+    DynamicPrintConfig cfg;
+    cfg.set_key_value("print_host", new ConfigOptionString("http://" + connection.info.dev_ip));
+    cfg.set_key_value("print_host_webui", new ConfigOptionString(""));
+    cfg.set_key_value("printhost_cafile", new ConfigOptionString(""));
+    cfg.set_key_value("printhost_port", new ConfigOptionString(""));
+    cfg.set_key_value("printhost_apikey", new ConfigOptionString(connection.info.api_key));
+    cfg.set_key_value("printhost_ssl_ignore_revoke", new ConfigOptionBool(false));
+
+    CrealityPrint host(&cfg);
+    wxString     error;
+    // CrealityPrint::start_print resolves the path the printer actually lists the
+    // upload at, then sends opGcodeFile:printprt:<path> over the CuraPrint socket.
+    if (!host.start_print_file(filename, error)) {
+        BOOST_LOG_TRIVIAL(error) << "CrealityPrintAgent: start print failed: " << error.ToStdString();
+        return false;
+    }
+    return true;
+}
+
 void CrealityPrintAgent::on_connection_established()
 {
     const ConnectionSnapshot connection       = get_connection_snapshot();

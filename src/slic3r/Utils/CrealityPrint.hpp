@@ -70,6 +70,8 @@ public:
     static std::vector<std::string> start_print_commands(bool                                      multi_color,
                                                          const std::string&                        gcode_path,
                                                          const std::map<std::string, std::string>& extended_info);
+    // Starts a file the caller already uploaded, without going through PrintHost.
+    bool start_print_file(const std::string& remote_path, wxString& msg) const { return start_print(msg, remote_path, {}); }
 
 protected:
     virtual void set_auth(Http& http) const;

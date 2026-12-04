@@ -156,6 +156,9 @@ public:
 
 private:
     void on_connection_established() override;
+    // K2 firmware has no Moonraker /printer/gcode/script endpoint; start an uploaded
+    // file with the official opGcodeFile:printprt:<path> command instead.
+    bool print_uploaded_file(const PrintParams& params, const std::string& filename) override;
     // Persistent telemetry reader: subscribes to the K2 CuraPrint WebSocket
     // (ws://<ip>:9999) and pushes nozzle/bed/chamber/light readings into the
     // standard MachineObject::parse_json("lan", ...) pipeline via
