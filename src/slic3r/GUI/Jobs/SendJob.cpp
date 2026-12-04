@@ -25,15 +25,15 @@
 namespace fs = boost::filesystem;
 using json = nlohmann::json;
 
-namespace Slic3r {
-namespace GUI {
+namespace Slic3r { namespace GUI {
 
 static auto check_gcode_failed_str = _u8L("Abnormal print file data: please slice again.");
 static auto printjob_cancel_str         = _u8L("Task canceled.");
 static auto timeout_to_upload_str       = _u8L("Upload task timed out. Please check the network status and try again.");
 static auto failed_in_cloud_service_str = _u8L("Cloud service connection failed. Please try again.");
 static auto file_is_not_exists_str      = _u8L("Print file not found; please slice again.");
-static auto file_over_size_str = _u8L("The print file exceeds the maximum allowable size (1GB). Please simplify the model and slice again.");
+static auto file_over_size_str          = _u8L(
+    "The print file exceeds the maximum allowable size (1GB). Please simplify the model and slice again.");
 static auto print_canceled_str    = _u8L("Task canceled.");
 static auto send_print_failed_str = _u8L("Failed to send the print job. Please try again.");
 static auto upload_ftp_failed_str = _u8L("Failed to upload file to ftp. Please try again.");
@@ -46,9 +46,7 @@ static auto desc_upload_ftp_failed = _u8L("Failed to upload print file via FTP. 
 static auto sending_over_lan_str   = _u8L("Sending print job over LAN");
 static auto sending_over_cloud_str = _u8L("Sending print job through cloud service");
 
-SendJob::SendJob(std::string dev_id)
-: m_plater{wxGetApp().plater()},
-    m_dev_id(dev_id)
+SendJob::SendJob(std::string dev_id) : m_plater{wxGetApp().plater()}, m_dev_id(dev_id)
 {
     m_print_job_completed_id = m_plater->get_send_finished_event();
 }
@@ -83,14 +81,12 @@ wxString SendJob::get_http_error_msg(unsigned int status, std::string body)
             if (!j["message"].is_null())
                 message = j["message"].get<std::string>();
         }
-    }
-    catch (...) {
+        } catch (...) {
         ;
     }
     else if (status == 503) {
         return _L("Service Unavailable");
-    }
-    else {
+    } else {
         wxString unkown_text = _L("Unknown Error.");
         unkown_text += wxString::Format("status=%u, body=%s", status, body);
         return unkown_text;
@@ -128,8 +124,7 @@ void SendJob::process(Ctl &ctl)
 
     if (this->connection_type == "lan") {
         msg = _u8L("Sending print job over LAN");
-    }
-    else {
+    } else {
         msg = _u8L("Sending print job through cloud service");
     }
 
@@ -138,8 +133,16 @@ void SendJob::process(Ctl &ctl)
 
     // In check mode (InputIpAddressDialog / lan-mode send) verify the connection with a dummy
     // "verify_job" upload and fire the caller's success/fail callback; when not continuing, stop
-    // here. Cloud sends skip this.
-    if (m_is_check_mode) {
+    // here. Cloud sends skip this. HTTP-uploading agents validate the credentials on the real
+    // transfer instead, so the probe would only leave a stray file on the printer.
+    if (m_is_check_mode && !agent->requires_upload_check()) {
+        if (!m_check_and_continue) {
+            if (m_enter_ip_address_fun_success)
+                m_enter_ip_address_fun_success();
+            m_job_finished = true;
+            return;
+        }
+    } else if (m_is_check_mode) {
         PrintParams verify_params;
         verify_params.dev_ip           = m_dev_ip;
         verify_params.username         = agent->default_lan_username();
@@ -154,11 +157,13 @@ void SendJob::process(Ctl &ctl)
         int verify_result = agent->start_send_gcode_to_sdcard(verify_params, nullptr, nullptr, nullptr);
         if (verify_result != 0) {
             BOOST_LOG_TRIVIAL(error) << "send_job: access code / ip verification failed, result = " << verify_result;
-            if (m_enter_ip_address_fun_fail) m_enter_ip_address_fun_fail(verify_result);
+            if (m_enter_ip_address_fun_fail)
+                m_enter_ip_address_fun_fail(verify_result);
             m_job_finished = true;
             return;
         } else if (!m_check_and_continue) {
-            if (m_enter_ip_address_fun_success) m_enter_ip_address_fun_success();
+            if (m_enter_ip_address_fun_success)
+                m_enter_ip_address_fun_success();
             m_job_finished = true;
             return;
         }
@@ -177,21 +182,19 @@ void SendJob::process(Ctl &ctl)
     if (plate == nullptr) {
         if (job_data.plate_idx == PLATE_ALL_IDX) {
             //all plate
-            for (int index = 0; index < total_plate_num; index++)
-            {
+            for (int index = 0; index < total_plate_num; index++) {
                 PartPlate* plate_n = m_plater->get_partplate_list().get_plate(index);
-                if (plate_n && plate_n->is_valid_gcode_file())
-                {
+                if (plate_n && plate_n->is_valid_gcode_file()) {
                     plate = plate_n;
                     break;
                 }
             }
-        }
-        else {
+        } else {
             plate = m_plater->get_partplate_list().get_curr_plate();
         }
         if (plate == nullptr) {
-            BOOST_LOG_TRIVIAL(error) << "can not find plate with valid gcode file when sending to print, plate_index="<< job_data.plate_idx;
+            BOOST_LOG_TRIVIAL(error) << "can not find plate with valid gcode file when sending to print, plate_index="
+                                     << job_data.plate_idx;
             ctl.update_status(curr_percent, check_gcode_failed_str);
             return;
         }
@@ -224,7 +227,6 @@ void SendJob::process(Ctl &ctl)
     else
         params.filename = job_data._3mf_path.string();
 
-
     params.config_filename      = job_data._3mf_config_path.string();
 
     params.plate_index          = curr_plate_idx;
@@ -250,36 +252,30 @@ void SendJob::process(Ctl &ctl)
         100  // PrintingStageFinished
     };
 
-    auto update_fn = [this, &ctl,
-        &msg, &curr_percent, StagePercentPoint](int stage, int code, std::string info) {
+    auto update_fn = [this, &ctl, &msg, &curr_percent, StagePercentPoint](int stage, int code, std::string info) {
                         if (stage == SendingPrintJobStage::PrintingStageCreate) {
                             if (this->connection_type == "lan") {
                                 msg = _u8L("Sending G-code file over LAN");
                             } else {
                                 msg = _u8L("Sending G-code file to SD card");
                             }
-                        }
-                        else if (stage == SendingPrintJobStage::PrintingStageUpload) {
+        } else if (stage == SendingPrintJobStage::PrintingStageUpload) {
                             if (code >= 0 && code <= 100 && !info.empty()) {
 							    if (this->connection_type == "lan") {
                                     msg = _u8L("Sending G-code file over LAN");
-							    }
-							    else {
+                } else {
                                     msg = _u8L("Sending G-code file to SD card");
 							    }
                                 if (!info.empty()) {
                                     msg += format("(%s)", info);
                                 }
                             }
-                        }
-						else if (stage == SendingPrintJobStage::PrintingStageFinished) {
+        } else if (stage == SendingPrintJobStage::PrintingStageFinished) {
                             msg = format(_u8L("Successfully sent. Close current page in %s s"), info);
-						}
-						else {
+        } else {
 							if (this->connection_type == "lan") {
                                 msg = _u8L("Sending G-code file over LAN");
-							}
-							else {
+            } else {
                                 msg = _u8L("Sending G-code file over LAN");
 							}
 						}
@@ -287,8 +283,7 @@ void SendJob::process(Ctl &ctl)
                         // update current percnet
                         if (stage >= 0 && stage <= (int) PrintingStageFinished) {
                             curr_percent = StagePercentPoint[stage];
-                            if ((stage == SendingPrintJobStage::PrintingStageUpload) &&
-                                (code > 0 && code <= 100)) {
+            if ((stage == SendingPrintJobStage::PrintingStageUpload) && (code > 0 && code <= 100)) {
                                 curr_percent = (StagePercentPoint[stage + 1] - StagePercentPoint[stage]) * code / 100 + StagePercentPoint[stage];
                             }
                         }
@@ -297,26 +292,19 @@ void SendJob::process(Ctl &ctl)
                         if (code > 100 || code < 0 || stage == SendingPrintJobStage::PrintingStageERROR) {
                             if (code == BAMBU_NETWORK_ERR_PRINT_WR_FILE_OVER_SIZE || code == BAMBU_NETWORK_ERR_PRINT_SP_FILE_OVER_SIZE) {
                                 m_plater->update_print_error_info(code, desc_file_too_large, info);
-                            }
-                            else if (code == BAMBU_NETWORK_ERR_PRINT_WR_FILE_NOT_EXIST || code == BAMBU_NETWORK_ERR_PRINT_SP_FILE_NOT_EXIST) {
+            } else if (code == BAMBU_NETWORK_ERR_PRINT_WR_FILE_NOT_EXIST || code == BAMBU_NETWORK_ERR_PRINT_SP_FILE_NOT_EXIST) {
                                 m_plater->update_print_error_info(code, desc_fail_not_exist, info);
-                            }
-                            else if (code == BAMBU_NETWORK_ERR_PRINT_LP_UPLOAD_FTP_FAILED || code == BAMBU_NETWORK_ERR_PRINT_SG_UPLOAD_FTP_FAILED) {
+            } else if (code == BAMBU_NETWORK_ERR_PRINT_LP_UPLOAD_FTP_FAILED || code == BAMBU_NETWORK_ERR_PRINT_SG_UPLOAD_FTP_FAILED) {
                                 m_plater->update_print_error_info(code, desc_upload_ftp_failed, info);
-                            }
-                            else {
+            } else {
                                 m_plater->update_print_error_info(code, desc_network_error, info);
                             }
-                        }
-                        else {
+        } else {
                             ctl.update_status(curr_percent, msg);
                         }
                     };
 
-    auto cancel_fn = [&ctl]() {
-            return ctl.was_canceled();
-        };
-
+    auto cancel_fn = [&ctl]() { return ctl.was_canceled(); };
 
     if (params.connection_type != "lan") {
         if (params.dev_ip.empty())
@@ -328,9 +316,7 @@ void SendJob::process(Ctl &ctl)
         else if (params.password.empty())
             params.comments = "no_password";
 
-        if (!params.password.empty()
-            && !params.dev_ip.empty()
-            && this->has_sdcard) {
+        if (!params.password.empty() && !params.dev_ip.empty() && this->has_sdcard) {
             // try to send local with record
             BOOST_LOG_TRIVIAL(info) << "send_job: try to send gcode to printer";
             ctl.update_status(curr_percent, _u8L("Sending G-code file over LAN"));
@@ -357,22 +343,25 @@ void SendJob::process(Ctl &ctl)
                 case DevStorage::SdcardState::HAS_SDCARD_ABNORMAL:
                     if(this->has_sdcard) {
                         // means the sdcard is abnormal but can be used option is enabled
-                         ctl.update_status(curr_percent, _u8L("Sending G-code file over LAN, but the Storage in the printer is abnormal and print-issues may be caused by this."));
+                ctl.update_status(curr_percent, _u8L("Sending G-code file over LAN, but the Storage in the printer is abnormal and "
+                                                     "print-issues may be caused by this."));
                          result = agent->start_send_gcode_to_sdcard(params, update_fn, cancel_fn, nullptr);
                         break;
                     }
-                    ctl.update_status(curr_percent, _u8L("The Storage in the printer is abnormal. Please replace it with a normal Storage before sending to printer."));
+            ctl.update_status(
+                curr_percent,
+                _u8L("The Storage in the printer is abnormal. Please replace it with a normal Storage before sending to printer."));
                     return;
                 case DevStorage::SdcardState::HAS_SDCARD_READONLY:
-                    ctl.update_status(curr_percent, _u8L("The Storage in the printer is read-only. Please replace it with a normal Storage before sending to printer."));
+            ctl.update_status(
+                curr_percent,
+                _u8L("The Storage in the printer is read-only. Please replace it with a normal Storage before sending to printer."));
                     return;
                 case DevStorage::SdcardState::HAS_SDCARD_NORMAL:
                     ctl.update_status(curr_percent, _u8L("Sending G-code file over LAN"));
                     result = agent->start_send_gcode_to_sdcard(params, update_fn, cancel_fn, nullptr);       
                     break;
-                default:
-                    ctl.update_status(curr_percent, _u8L("Encountered an unknown error with the Storage status. Please try again."));
-                    return;
+        default: ctl.update_status(curr_percent, _u8L("Encountered an unknown error with the Storage status. Please try again.")); return;
             }
     }
 
@@ -386,23 +375,18 @@ void SendJob::process(Ctl &ctl)
 
         if (result == BAMBU_NETWORK_ERR_PRINT_WR_FILE_NOT_EXIST || result == BAMBU_NETWORK_ERR_PRINT_SP_FILE_NOT_EXIST) {
             msg_text = file_is_not_exists_str;
-        }
-        else if (result == BAMBU_NETWORK_ERR_PRINT_SP_FILE_OVER_SIZE || result == BAMBU_NETWORK_ERR_PRINT_WR_FILE_OVER_SIZE) {
+        } else if (result == BAMBU_NETWORK_ERR_PRINT_SP_FILE_OVER_SIZE || result == BAMBU_NETWORK_ERR_PRINT_WR_FILE_OVER_SIZE) {
             msg_text = file_over_size_str;
-        }
-        else if (result == BAMBU_NETWORK_ERR_PRINT_WR_CHECK_MD5_FAILED || result == BAMBU_NETWORK_ERR_PRINT_SP_CHECK_MD5_FAILED) {
+        } else if (result == BAMBU_NETWORK_ERR_PRINT_WR_CHECK_MD5_FAILED || result == BAMBU_NETWORK_ERR_PRINT_SP_CHECK_MD5_FAILED) {
             msg_text = failed_in_cloud_service_str;
-        }
-        else if (result == BAMBU_NETWORK_ERR_PRINT_WR_GET_NOTIFICATION_TIMEOUT || result == BAMBU_NETWORK_ERR_PRINT_SP_GET_NOTIFICATION_TIMEOUT) {
+        } else if (result == BAMBU_NETWORK_ERR_PRINT_WR_GET_NOTIFICATION_TIMEOUT ||
+                   result == BAMBU_NETWORK_ERR_PRINT_SP_GET_NOTIFICATION_TIMEOUT) {
             msg_text = timeout_to_upload_str;
-        }
-        else if (result == BAMBU_NETWORK_ERR_PRINT_LP_UPLOAD_FTP_FAILED || result == BAMBU_NETWORK_ERR_PRINT_SG_UPLOAD_FTP_FAILED) {
+        } else if (result == BAMBU_NETWORK_ERR_PRINT_LP_UPLOAD_FTP_FAILED || result == BAMBU_NETWORK_ERR_PRINT_SG_UPLOAD_FTP_FAILED) {
             msg_text = upload_ftp_failed_str;
-        }
-        else if (result == BAMBU_NETWORK_ERR_CANCELED) {
+        } else if (result == BAMBU_NETWORK_ERR_CANCELED) {
             msg_text = print_canceled_str;
-        }
-        else {
+        } else {
             msg_text = send_print_failed_str;
         }
 
@@ -411,8 +395,7 @@ void SendJob::process(Ctl &ctl)
         }
         BOOST_LOG_TRIVIAL(error) << "send_job: failed, result = " << result;
 
-    }
-    else {
+    } else {
         BOOST_LOG_TRIVIAL(error) << "send_job: send ok.";
         wxCommandEvent* evt = new wxCommandEvent(m_print_job_completed_id);
         evt->SetString(from_u8(params.project_name));
@@ -421,21 +404,11 @@ void SendJob::process(Ctl &ctl)
     }
 }
 
-void SendJob::on_success(std::function<void()> success)
-{
-	m_success_fun = success;
-}
+void SendJob::on_success(std::function<void()> success) { m_success_fun = success; }
 
-void SendJob::on_check_ip_address_fail(std::function<void(int)> func)
-{
-    m_enter_ip_address_fun_fail = func;
-}
+void SendJob::on_check_ip_address_fail(std::function<void(int)> func) { m_enter_ip_address_fun_fail = func; }
 
-void SendJob::on_check_ip_address_success(std::function<void()> func)
-{
-    m_enter_ip_address_fun_success = func;
-}
-
+void SendJob::on_check_ip_address_success(std::function<void()> func) { m_enter_ip_address_fun_success = func; }
 
 void SendJob::finalize(bool canceled, std::exception_ptr &eptr)
 {
@@ -454,8 +427,7 @@ void SendJob::finalize(bool canceled, std::exception_ptr &eptr)
         finish_ctx.source = "send_job";
         finish_ctx.code = canceled ? LifecycleEvtCode::Warn :
             (eptr ? LifecycleEvtCode::Error : (m_job_finished ? LifecycleEvtCode::Ok : LifecycleEvtCode::Error));
-        finish_ctx.msg = canceled ? "cancelled" : (eptr ? "exception" :
-            (m_job_finished ? "" : "failed"));
+        finish_ctx.msg       = canceled ? "cancelled" : (eptr ? "exception" : (m_job_finished ? "" : "failed"));
         fire_lifecycle_event(LifecycleEvent::SendJobFinished, finish_ctx);
         m_lifecycle_finished = true;
     }
@@ -464,9 +436,6 @@ void SendJob::finalize(bool canceled, std::exception_ptr &eptr)
         return;
 }
 
-void SendJob::set_project_name(std::string name)
-{
-    m_project_name = name;
-}
+void SendJob::set_project_name(std::string name) { m_project_name = name; }
 
 }} // namespace Slic3r::GUI
