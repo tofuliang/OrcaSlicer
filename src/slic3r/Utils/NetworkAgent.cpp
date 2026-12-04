@@ -1079,6 +1079,13 @@ FilamentSyncMode NetworkAgent::get_filament_sync_mode() const
     return FilamentSyncMode::none;
 }
 
+bool NetworkAgent::requires_upload_check() const
+{
+    if (m_printer_agent)
+        return m_printer_agent->requires_upload_check();
+    return true;
+}
+
 bool NetworkAgent::fetch_filament_info(std::string dev_id, FilamentSyncMode sync_mode)
 {
     if (m_printer_agent) {
