@@ -1575,6 +1575,12 @@ void CrealityPrintAgent::run_telemetry(ConnectionSnapshot connection, unsigned l
     const std::string& ip    = connection.info.dev_ip;
     const std::string ws_url = "ws://" + ip + ":9999";
     auto last_dispatch       = std::chrono::steady_clock::now();
+    // The abort callback captures this session's socket on the stack. It must not outlive
+    // that socket: stop_telemetry() would otherwise call into a destroyed stream.
+    auto clear_abort = [this]() {
+        std::lock_guard<std::mutex> abort_lock(m_telemetry_abort_mutex);
+        m_telemetry_abort = nullptr;
+    };
 
     while (!m_telemetry_stop.load(std::memory_order_acquire) && is_current_connection(connection, connection_epoch)) {
         try {
@@ -1675,9 +1681,11 @@ void CrealityPrintAgent::run_telemetry(ConnectionSnapshot connection, unsigned l
         } catch (const std::exception& e) {
             BOOST_LOG_TRIVIAL(warning) << "CrealityPrintAgent: telemetry error: " << e.what();
         }
+        clear_abort();
         if (!m_telemetry_stop.load(std::memory_order_acquire) && is_current_connection(connection, connection_epoch))
             std::this_thread::sleep_for(std::chrono::seconds(1));
     }
+    clear_abort();
     BOOST_LOG_TRIVIAL(info) << "CrealityPrintAgent: telemetry stopped";
 }
 
