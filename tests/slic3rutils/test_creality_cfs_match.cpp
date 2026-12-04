@@ -49,7 +49,12 @@ void populate(PresetCollection &filaments, const std::vector<FilamentSpec> &spec
         if (spec == specs.end())
             continue;
         it->filament_id  = spec->filament_id;
+        // The matcher returns the preset's setting_id: filament_id is a shared family
+        // identifier and cannot tell e.g. Generic ASA from Creality Generic ASA apart.
+        it->setting_id   = spec->filament_id;
         it->vendor       = spec->is_library ? &library : &vendor;
+        it->config.option<ConfigOptionStrings>("filament_vendor", true)->values = {
+            spec->is_library ? library.name : vendor.name};
         it->is_system    = spec->is_system;
         it->is_default   = false;
         it->is_visible   = true;
@@ -186,17 +191,21 @@ TEST_CASE("A CFS spool matches its vendor's presets even when the name omits the
     CHECK(match(k2_stock_nozzle, "Creality", "", "PETG") == "PETG-GENERIC");
 }
 
-TEST_CASE("A branded CFS spool still beats the generic", "[CFS][Creality]")
+// A spool that names vendor, material and type is fully identified: only a preset whose name
+// equals it (what the slicer writes back through modifyMaterial) is accepted. A short firmware
+// name must stay unselected rather than being substituted with another material.
+TEST_CASE("A CFS spool whose full name matches a preset is restored exactly", "[CFS][Creality]")
 {
-    CHECK(match(k2_stock_nozzle, "Creality", "Hyper PLA", "PLA") == "PLA-HYPER");
+    CHECK(match(k2_stock_nozzle, "Creality", "Hyper PLA @K2-all", "PLA") == "PLA-HYPER");
+    CHECK(match(k2_stock_nozzle, "Creality", "Hyper PLA", "PLA").empty());
 }
 
-// Orca: the specificity penalty must not stop a spool that genuinely asks for a subtype from
-// getting it - only unclaimed qualifiers are penalised.
-TEST_CASE("A CFS spool that names a subtype gets that subtype", "[CFS][Creality]")
+// The subtype variants are separate products with their own ids, so an exact name has to reach
+// them - only a spool that never claimed the qualifier is rejected.
+TEST_CASE("An exact CFS name resolves a subtype preset", "[CFS][Creality]")
 {
-    CHECK(match(k2_stock_nozzle, "Creality", "Generic PLA Silk", "PLA") == "PLA-SILK");
-    CHECK(match(k2_stock_nozzle, "Creality", "Generic PLA Matte", "PLA") == "PLA-MATTE");
+    CHECK(match(k2_stock_nozzle, "Creality", "Generic PLA Silk @Creality K2-all", "PLA") == "PLA-SILK");
+    CHECK(match(k2_stock_nozzle, "Creality", "Generic PLA Matte @Creality K2-all", "PLA") == "PLA-MATTE");
 }
 
 // Orca: a third party spool matches no preset by brand or vendor, so it falls back to the first
@@ -260,10 +269,10 @@ TEST_CASE("The K2 CFS box response keeps a loaded spool the printer cannot name"
             {"id":3,"vendor":"","type":"","name":"","rfid":"","color":"",
              "percent":100,"state":0,"selected":0,"editStatus":0}]}]}})";
     std::vector<CrealityPrintAgent::CFSSlot> slots;
-    int                                      box_count = 0;
+    std::vector<CrealityPrintAgent::CFSBox>  boxes;
     std::string                              error;
-    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, box_count, error));
-    CHECK(box_count == 1);
+    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, boxes, error));
+    CHECK(boxes.size() == 1);
     REQUIRE(slots.size() == 3);
     CHECK(slots[0].slot_id == 0);
     CHECK(slots[0].filament_type == "PLA");
@@ -284,10 +293,10 @@ TEST_CASE("The K2 CFS box response skips a slot that reports neither material no
             {"id":0,"vendor":"","type":"","name":"","color":"","state":2},
             {"id":1,"vendor":"Creality","type":"PETG","name":"","color":"#0ff1e1e","state":1}]}]}})";
     std::vector<CrealityPrintAgent::CFSSlot> slots;
-    int                                      box_count = 0;
+    std::vector<CrealityPrintAgent::CFSBox>  boxes;
     std::string                              error;
-    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, box_count, error));
-    CHECK(box_count == 1);
+    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, boxes, error));
+    CHECK(boxes.size() == 1);
     REQUIRE(slots.size() == 1);
     CHECK(slots[0].slot_id == 1);
     CHECK(slots[0].filament_type == "PETG");
@@ -299,9 +308,9 @@ TEST_CASE("The K2 CFS box response reads a null or mistyped field as blank", "[C
         {"id":1,"state":1,"type":0,"materials":[
             {"id":0,"vendor":null,"type":"PLA","name":7,"color":"#0ffffff","state":1}]}]}})";
     std::vector<CrealityPrintAgent::CFSSlot> slots;
-    int                                      box_count = 0;
+    std::vector<CrealityPrintAgent::CFSBox>  boxes;
     std::string                              error;
-    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, box_count, error));
+    REQUIRE(CrealityPrintAgent::parse_cfs_response(response, slots, boxes, error));
     REQUIRE(slots.size() == 1);
     CHECK(slots[0].vendor.empty());
     CHECK(slots[0].brand_name.empty());
