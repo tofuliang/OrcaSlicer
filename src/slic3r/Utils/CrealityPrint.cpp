@@ -1,6 +1,7 @@
 #include "CrealityPrint.hpp"
 
 #include <algorithm>
+#include <boost/asio/error.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/beast/websocket/stream.hpp>
 #include <boost/beast/core/tcp_stream.hpp>
@@ -15,6 +16,7 @@
 #include <boost/beast/core/error.hpp>
 #include <boost/beast/core/buffers_to_string.hpp>
 #include <map>
+#include <iterator>
 #include <unordered_set>
 #include <sstream>
 #include <exception>
@@ -56,29 +58,27 @@
 #include <wx/string.h>
 using json = nlohmann::json;
 
-namespace beast = boost::beast;
-namespace http = beast::http;
+namespace beast     = boost::beast;
+namespace http      = beast::http;
 namespace websocket = beast::websocket;
-namespace net = boost::asio;
-using tcp = boost::asio::ip::tcp;
+namespace net       = boost::asio;
+using tcp           = boost::asio::ip::tcp;
 
 namespace Slic3r {
 
-CrealityPrint::CrealityPrint(DynamicPrintConfig* config) : 
-    m_host(config->opt_string("print_host")), 
-    m_web_ui(config->opt_string("print_host_webui")),
-    m_cafile(config->opt_string("printhost_cafile")),
-    m_port(config->opt_string("printhost_port")),
-    m_apikey(config->opt_string("printhost_apikey")),
-    m_ssl_revoke_best_effort(config->opt_bool("printhost_ssl_ignore_revoke"))
+CrealityPrint::CrealityPrint(DynamicPrintConfig* config)
+    : m_host(config->opt_string("print_host"))
+    , m_web_ui(config->opt_string("print_host_webui"))
+    , m_cafile(config->opt_string("printhost_cafile"))
+    , m_port(config->opt_string("printhost_port"))
+    , m_apikey(config->opt_string("printhost_apikey"))
+    , m_ssl_revoke_best_effort(config->opt_bool("printhost_ssl_ignore_revoke"))
 {}
 
 const char* CrealityPrint::get_name() const { return "Creality Print"; }
 
-std::string CrealityPrint::get_host() const {
-    return m_host;
-}
-void  CrealityPrint::set_auth(Http& http) const
+std::string CrealityPrint::get_host() const { return m_host; }
+void CrealityPrint::set_auth(Http& http) const
 {
     http.header("Authorization", "Bearer " + m_apikey);
     if (!m_cafile.empty()) {
@@ -93,16 +93,13 @@ wxString CrealityPrint::get_test_failed_msg(wxString& msg) const
     return GUI::format_wxstr("%s: %s", _L("Could not connect to CrealityPrint"), msg.Truncate(256));
 }
 
-bool CrealityPrint::test(wxString& msg) const
-{
-    return probe_info(&msg);
-}
+bool CrealityPrint::test(wxString& msg) const { return probe_info(&msg); }
 
 bool CrealityPrint::probe_info(wxString* msg) const
 {
-    bool res = true;
+    bool res         = true;
     const char* name = get_name();
-    auto url = make_url("info");
+    auto url         = make_url("info");
 
     BOOST_LOG_TRIVIAL(info) << boost::format("%1%: Get version at: %2%") % name % url;
     // Here we do not have to add custom "Host" header - the url contains host filled by user and libCurl will set the header by itself.
@@ -142,14 +139,12 @@ bool CrealityPrint::probe_info(wxString* msg) const
     return res;
 }
 
-PrintHostPostUploadActions CrealityPrint::get_post_upload_actions() const {
-    return PrintHostPostUploadAction::StartPrint; 
-}
+PrintHostPostUploadActions CrealityPrint::get_post_upload_actions() const { return PrintHostPostUploadAction::StartPrint; }
 
 bool CrealityPrint::upload(PrintHostUpload upload_data, ProgressFn prorgess_fn, ErrorFn error_fn, InfoFn info_fn) const
-{   
-    const char* name = get_name();
-    const auto upload_filename = upload_data.upload_path.filename();
+{
+    const char* name              = get_name();
+    const auto upload_filename    = upload_data.upload_path.filename();
     const auto upload_parent_path = upload_data.upload_path.parent_path();
     wxString test_msg;
     if (!test(test_msg)) {
@@ -157,12 +152,12 @@ bool CrealityPrint::upload(PrintHostUpload upload_data, ProgressFn prorgess_fn, 
         return false;
     }
 
-    bool res = true;
+    bool res                        = true;
     const auto safe_upload_filename = safe_filename(upload_filename.string());
     // Only encode the URL path segment; keep the multipart filename and start-print path as the stored filename.
     auto url = make_url("upload/" + Http::url_encode(safe_upload_filename));
 
-    auto  http = Http::post(url); // std::move(url));
+    auto http = Http::post(url); // std::move(url));
     set_auth(http);
     // Multi-color models get no folder with the upload, so they keep it right under printer_data/gcodes.
     const bool  multi_color = supports_multi_color_print();
@@ -204,7 +199,7 @@ bool CrealityPrint::upload(PrintHostUpload upload_data, ProgressFn prorgess_fn, 
     return res;
 }
 
-std::string CrealityPrint::make_url(const std::string &path) const
+std::string CrealityPrint::make_url(const std::string& path) const
 {
     if (m_host.find("http://") == 0 || m_host.find("https://") == 0) {
         if (m_host.back() == '/') {
@@ -217,7 +212,7 @@ std::string CrealityPrint::make_url(const std::string &path) const
     }
 }
 
-std::string CrealityPrint::safe_filename(const std::string &filename) const
+std::string CrealityPrint::safe_filename(const std::string& filename) const
 {
     std::string safe_filename = filename;
     std::replace(safe_filename.begin(), safe_filename.end(), ' ', '_');
@@ -226,8 +221,11 @@ std::string CrealityPrint::safe_filename(const std::string &filename) const
 }
 
 // Run every websocket call through run_until_done(), since expires_after() does not apply to synchronous Beast calls.
-static void ws_connect(net::io_context& ioc, websocket::stream<beast::tcp_stream>& ws,
-                       const std::string& host_url, const std::string& port, std::chrono::milliseconds timeout)
+static void ws_connect(net::io_context& ioc,
+                       websocket::stream<beast::tcp_stream>& ws,
+                       const std::string& host_url,
+                       const std::string& port,
+                       std::chrono::milliseconds timeout)
 {
     std::string host = Http::get_host_from_url(host_url);
 
@@ -237,11 +235,9 @@ static void ws_connect(net::io_context& ioc, websocket::stream<beast::tcp_stream
         throw beast::system_error{ec};
     host += ':' + std::to_string(stream.socket().remote_endpoint().port());
 
-    ws.set_option(websocket::stream_base::decorator(
-        [](websocket::request_type& req) {
-            req.set(http::field::user_agent,
-                std::string(BOOST_BEAST_VERSION_STRING) + " websocket-client-coro");
-        }));
+    ws.set_option(websocket::stream_base::decorator([](websocket::request_type& req) {
+        req.set(http::field::user_agent, std::string(BOOST_BEAST_VERSION_STRING) + " websocket-client-coro");
+    }));
     stream.expires_after(timeout);
     if (const auto ec = run_until_done(ioc, [&](auto&& handler) { ws.async_handshake(host, "/", handler); }))
         throw beast::system_error{ec};
@@ -260,10 +256,7 @@ static void ws_send(net::io_context& ioc, websocket::stream<beast::tcp_stream>& 
         throw beast::system_error{ec};
 }
 
-static void ws_send(net::io_context& ioc, websocket::stream<beast::tcp_stream>& ws, const json& cmd)
-{
-    ws_send(ioc, ws, to_string(cmd));
-}
+static void ws_send(net::io_context& ioc, websocket::stream<beast::tcp_stream>& ws, const json& cmd) { ws_send(ioc, ws, to_string(cmd)); }
 
 static beast::error_code ws_read(net::io_context& ioc, websocket::stream<beast::tcp_stream>& ws, beast::flat_buffer& buffer)
 {
@@ -479,32 +472,23 @@ void CrealityPrint::query_model() const
 static const std::map<std::string, std::string>& cfs_capable_models()
 {
     static const std::map<std::string, std::string> models = {
-        {"F008", "K2 Plus"},
-        {"F012", "K2 Pro"},
-        {"F016", "K2 SE"},
-        {"F021", "K2"},
-        {"F022", "SPARKX i7"},
-        {"K1", "K1"},
-        {"K1 Max", "K1 Max"},
-        {"K1 Max_CFS-C", "K1 Max_CFS-C"},
-        {"K1 SE", "K1 SE"},
-        {"K1 SE_CFS-C", "K1 SE_CFS-C"},
-        {"K1C", "K1C"},
-        {"K1C_CFS-C", "K1C_CFS-C"},
+        {"F008", "K2 Plus"},      {"F012", "K2 Pro"},
+        {"F016", "K2 SE"},        {"F021", "K2"},
+        {"F022", "SPARKX i7"},    {"K1", "K1"},
+        {"K1 Max", "K1 Max"},     {"K1 Max_CFS-C", "K1 Max_CFS-C"},
+        {"K1 SE", "K1 SE"},       {"K1 SE_CFS-C", "K1 SE_CFS-C"},
+        {"K1C", "K1C"},           {"K1C_CFS-C", "K1C_CFS-C"},
         {"K1_CFS-C", "K1_CFS-C"},
     };
     return models;
 }
 
-bool CrealityPrint::model_supports_multi_color(const std::string& model)
-{
-    return cfs_capable_models().count(model) > 0;
-}
+bool CrealityPrint::model_supports_multi_color(const std::string& model) { return cfs_capable_models().count(model) > 0; }
 
 std::string CrealityPrint::model_display_name(const std::string& model)
 {
     auto& names = cfs_capable_models();
-    auto it = names.find(model);
+    auto it     = names.find(model);
     return it != names.end() ? it->second : std::string{};
 }
 
@@ -521,6 +505,44 @@ std::string CrealityPrint::model_name() const
         return "unreachable";
     std::string name = model_display_name(m_model);
     return !name.empty() ? name : "unknown (" + m_model + ")";
+}
+
+std::string CrealityPrint::query_materials() const
+{
+    try {
+        net::io_context ioc;
+        websocket::stream<beast::tcp_stream> ws{ioc};
+        ws_connect(ioc, ws, m_host, ws_settings.port, ws_settings.connect);
+
+        const auto deadline = std::chrono::steady_clock::now() + ws_settings.reply;
+        beast::get_lowest_layer(ws).expires_at(deadline);
+        ws_send(ioc, ws, json{{"method", "get"}, {"params", {{"reqMaterials", 1}}}});
+
+        std::string result;
+        while (std::chrono::steady_clock::now() < deadline) {
+            beast::flat_buffer buf;
+            const beast::error_code ec = ws_read(ioc, ws, buf);
+            if (ec == beast::error::timeout)
+                break;
+            if (ec)
+                throw beast::system_error{ec};
+            std::string msg = beast::buffers_to_string(buf.data());
+            if (msg.find("heart_beat") != std::string::npos) {
+                ws_write(ioc, ws, "ok");
+                continue;
+            }
+            if (msg.find("retMaterials") != std::string::npos) {
+                result = std::move(msg);
+                break;
+            }
+        }
+
+        ws_close(ioc, ws, ws_settings.close);
+        return result;
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "CrealityPrint: Failed to query materials: " << e.what();
+        return {};
+    }
 }
 
 std::string CrealityPrint::query_boxes_info(bool* no_cfs) const
@@ -594,16 +616,16 @@ CrealityPrinterInfo CrealityPrint::read_printer_info() const
     return info;
 }
 
-std::vector<std::string> CrealityPrint::start_print_commands(bool                                      multi_color,
-                                                             const std::string&                        gcode_path,
+std::vector<std::string> CrealityPrint::start_print_commands(bool multi_color,
+                                                             const std::string& gcode_path,
                                                              const std::map<std::string, std::string>& extended_info)
 {
     // Build colorMatch list from the mapping provided by the dialog
     bool use_spool_holder = false;
     json color_list       = json::array();
-    int  enable_self_test = 0;
+    int enable_self_test  = 0;
     if (multi_color) {
-        for (int i = 0; ; i++) {
+        for (int i = 0;; i++) {
             auto it = extended_info.find("colorMatch_" + std::to_string(i));
             if (it == extended_info.end())
                 break;
@@ -618,13 +640,8 @@ std::vector<std::string> CrealityPrint::start_print_commands(bool               
                 int box_id = std::stoi(parts[3]);
                 if (box_id == 0)
                     use_spool_holder = true;
-                color_list.push_back({
-                    {"id", parts[0]},
-                    {"type", parts[1]},
-                    {"color", parts[2]},
-                    {"boxId", box_id},
-                    {"materialId", std::stoi(parts[4])}
-                });
+                color_list.push_back(
+                    {{"id", parts[0]}, {"type", parts[1]}, {"color", parts[2]}, {"boxId", box_id}, {"materialId", std::stoi(parts[4])}});
             }
         }
         auto it = extended_info.find("enableSelfTest");
@@ -638,26 +655,11 @@ std::vector<std::string> CrealityPrint::start_print_commands(bool               
     // the spool holder, as Creality Print does, instead of sending an empty
     // colorMatch, which makes the firmware flag "no material" for the whole job.
     if (multi_color && !use_spool_holder && !color_list.empty()) {
-        json color_match = {
-            {"method", "set"},
-            {"params", {
-                {"colorMatch", {
-                    {"path", gcode_path},
-                    {"list", color_list}
-                }}
-            }}
-        };
+        json color_match = {{"method", "set"}, {"params", {{"colorMatch", {{"path", gcode_path}, {"list", color_list}}}}}};
         commands.push_back(to_string(color_match));
 
-        json multi_color_print = {
-            {"method", "set"},
-            {"params", {
-                {"multiColorPrint", {
-                    {"gcode", gcode_path},
-                    {"enableSelfTest", enable_self_test}
-                }}
-            }}
-        };
+        json multi_color_print = {{"method", "set"},
+                                  {"params", {{"multiColorPrint", {{"gcode", gcode_path}, {"enableSelfTest", enable_self_test}}}}}};
         commands.push_back(to_string(multi_color_print));
     } else {
         json params = {{"opGcodeFile", "printprt:" + gcode_path}};
@@ -705,7 +707,7 @@ bool CrealityPrint::start_print(wxString &msg, const std::string &remote_path, c
 
         ws_close(ioc, ws, ws_settings.close);
         return true;
-    } catch(std::exception const& e) {
+    } catch (std::exception const& e) {
         BOOST_LOG_TRIVIAL(error) << "CrealityPrint: Error starting print: " << e.what();
         // Shows a websocket error without Boost's source location, and a timeout the same way as an HTTP one
         if (const auto* system_error = dynamic_cast<const beast::system_error*>(&e))
@@ -716,4 +718,226 @@ bool CrealityPrint::start_print(wxString &msg, const std::string &remote_path, c
     }
 }
 
+bool CrealityPrint::is_control_ack(const std::string& response, const std::string& command_json)
+{
+    try {
+        const json ack     = json::parse(response);
+        const json command = json::parse(command_json);
+        if (!ack.is_object() || !command.is_object() || command.value("method", std::string()) != "set" || !command.contains("params") ||
+            !command["params"].is_object() || command["params"].empty())
+            return false;
+
+        // K2 replies to a set request with a set envelope. A push-status frame
+        // never has this shape, which keeps an unrelated WS frame from being
+        // mistaken for an acknowledgement.
+        if (ack.value("method", std::string()) != "set")
+            return false;
+
+        if (ack.contains("error") || ack.contains("err_code"))
+            return false;
+
+        bool explicit_success = false;
+        if (auto it = ack.find("result"); it != ack.end()) {
+            if (it->is_boolean())
+                explicit_success = it->get<bool>();
+            else if (it->is_number_integer())
+                explicit_success = it->get<int>() == 0;
+            else if (it->is_string()) {
+                const std::string result = it->get<std::string>();
+                explicit_success         = result == "ok" || result == "success";
+            } else
+                return false;
+            if (!explicit_success)
+                return false;
+        }
+        if (auto it = ack.find("code"); it != ack.end()) {
+            if (!it->is_number_integer() || it->get<int>() != 0)
+                return false;
+            explicit_success = true;
+        }
+        if (auto it = ack.find("status"); it != ack.end()) {
+            if (!it->is_string())
+                return false;
+            const std::string status = it->get<std::string>();
+            if (status != "ok" && status != "success")
+                return false;
+            explicit_success = true;
+        }
+
+        if (auto it = ack.find("params"); it != ack.end()) {
+            if (!it->is_object())
+                return false;
+            for (auto command_it = command["params"].begin(); command_it != command["params"].end(); ++command_it) {
+                const auto ack_it = it->find(command_it.key());
+                if (ack_it == it->end() || *ack_it != command_it.value())
+                    break;
+                if (std::next(command_it) == command["params"].end())
+                    return true; // exact set-parameter echo
+            }
+
+            // K2 often acknowledges a set request with its resulting state
+            // patch rather than echoing the control field. Accept only fields
+            // causally associated with this request; a generic telemetry frame
+            // or patch for another command remains ineligible. An explicit
+            // success result is a complete reply even when it carries
+            // supplemental state.
+            if (explicit_success)
+                return true;
+
+            if (command["params"].size() != 1)
+                return false;
+            const std::string& request_key = command["params"].begin().key();
+            const auto has_patch_key       = [&](const char* primary, const char* secondary = nullptr) {
+                return it->contains(primary) || (secondary != nullptr && it->contains(secondary));
+            };
+            const auto is_integer      = [](const json& value) { return value.is_number_integer() || value.is_number_unsigned(); };
+            const auto matches_integer = [&](const json& observed, const json& expected) {
+                return is_integer(observed) && is_integer(expected) && observed == expected;
+            };
+            const auto has_matching_boxs_info_material = [&](const json& request, const char* material_id_key, bool require_metadata) {
+                const auto requested_box_id      = request.find("boxId");
+                const auto requested_material_id = request.find(material_id_key);
+                const auto boxs_info             = it->find("boxsInfo");
+                if (requested_box_id == request.end() || requested_material_id == request.end() || !is_integer(*requested_box_id) ||
+                    !is_integer(*requested_material_id) || boxs_info == it->end() || !boxs_info->is_object())
+                    return false;
+
+                const auto boxes = boxs_info->find("materialBoxs");
+                if (boxes == boxs_info->end() || !boxes->is_array())
+                    return false;
+
+                for (const auto& box : *boxes) {
+                    const auto box_id = box.is_object() ? box.find("id") : box.end();
+                    if (box_id == box.end() || !matches_integer(*box_id, *requested_box_id))
+                        continue;
+
+                    const auto materials = box.find("materials");
+                    if (materials == box.end() || !materials->is_array())
+                        continue;
+                    for (const auto& material : *materials) {
+                        const auto material_id = material.is_object() ? material.find("id") : material.end();
+                        if (material_id == material.end() || !matches_integer(*material_id, *requested_material_id))
+                            continue;
+
+                        if (!require_metadata)
+                            return true;
+
+                        bool metadata_matches = true;
+                        for (const char* field : {"vendor", "name", "type", "color"}) {
+                            const auto expected = request.find(field);
+                            const auto observed = material.find(field);
+                            if (expected == request.end() || observed == material.end() || !expected->is_string() ||
+                                !observed->is_string() || *observed != *expected) {
+                                metadata_matches = false;
+                                break;
+                            }
+                        }
+                        if (metadata_matches)
+                            return true;
+                    }
+                }
+                return false;
+            };
+            const auto has_matching_material_state = [&](const json& request) {
+                const auto requested_box_id      = request.find("boxId");
+                const auto requested_material_id = request.find("materialId");
+                const auto material_state        = it->find("materialState");
+                if (requested_box_id == request.end() || requested_material_id == request.end() || !is_integer(*requested_box_id) ||
+                    !is_integer(*requested_material_id) || material_state == it->end())
+                    return false;
+
+                const auto matches_state = [&](const json& state) {
+                    if (!state.is_object())
+                        return false;
+                    const auto box_id = state.find("boxId");
+                    if (box_id == state.end() || !matches_integer(*box_id, *requested_box_id))
+                        return false;
+                    const auto material_id = state.find("materialId");
+                    const auto id          = state.find("id");
+                    return (material_id != state.end() && matches_integer(*material_id, *requested_material_id)) ||
+                           (id != state.end() && matches_integer(*id, *requested_material_id));
+                };
+                if (material_state->is_array())
+                    return std::any_of(material_state->begin(), material_state->end(), matches_state);
+                return matches_state(*material_state);
+            };
+            if (request_key == "boxTempControl")
+                return has_patch_key("targetBoxTemp", "boxTemp");
+            if (request_key == "bedTempControl")
+                return has_patch_key("targetBedTemp0", "bedTemp0");
+            if (request_key == "nozzleTempControl")
+                return has_patch_key("targetNozzleTemp", "nozzleTemp");
+            if (request_key == "lightSw")
+                return has_patch_key("lightSw");
+            if (request_key == "fan")
+                return has_patch_key("fan", "modelFanPct");
+            if (request_key == "fanCase")
+                return has_patch_key("fanCase", "caseFanPct");
+            if (request_key == "fanAuxiliary")
+                return has_patch_key("fanAuxiliary", "auxiliaryFanPct");
+            const json& request = command["params"].begin().value();
+            if (request_key == "modifyMaterial")
+                return request.is_object() && has_matching_boxs_info_material(request, "id", /*require_metadata=*/true);
+            if (request_key == "feedInOrOut")
+                return request.is_object() && (has_matching_material_state(request) ||
+                                               has_matching_boxs_info_material(request, "materialId", /*require_metadata=*/false));
+            return false;
+        }
+
+        return explicit_success;
+    } catch (const json::exception&) {
+        return false;
+    }
 }
+
+static bool ws_send_and_wait_for_control_ack(websocket::stream<beast::tcp_stream>& ws, const json& cmd, int max_reads = 20)
+{
+    const std::string command_json = cmd.dump();
+    ws.write(net::buffer(command_json));
+
+    for (int i = 0; i < max_reads; ++i) {
+        beast::flat_buffer buf;
+        beast::error_code ec;
+        ws.read(buf, ec);
+        if (ec == net::error::would_block)
+            break;
+        if (ec)
+            throw beast::system_error{ec};
+
+        const std::string response = beast::buffers_to_string(buf.data());
+        if (CrealityPrint::is_control_ack(response, command_json))
+            return true;
+        BOOST_LOG_TRIVIAL(debug) << "CrealityPrint: Ignoring unrelated control response: " << response;
+    }
+
+    BOOST_LOG_TRIVIAL(warning) << "CrealityPrint: No valid set acknowledgement after " << max_reads << " messages";
+    return false;
+}
+
+bool CrealityPrint::send_control(const std::string& cmd_json) const
+{
+    try {
+        const json cmd = json::parse(cmd_json);
+        if (!cmd.is_object() || cmd.value("method", std::string()) != "set" || !cmd.contains("params") || !cmd["params"].is_object() ||
+            cmd["params"].empty()) {
+            BOOST_LOG_TRIVIAL(error) << "CrealityPrint: refusing malformed control command";
+            return false;
+        }
+
+        net::io_context ioc;
+        websocket::stream<beast::tcp_stream> ws{ioc};
+        ws_connect(ioc, ws, m_host, ws_settings.port, ws_settings.connect);
+        // K2 applies set commands as soon as the frame is received. Waiting
+        // synchronously for a reply here runs on the Device UI thread and can
+        // block for the socket receive timeout when telemetry frames precede
+        // the acknowledgement. Treat the successful write as submission;
+        // telemetry supplies the resulting state asynchronously.
+        ws_write(ioc, ws, cmd.dump());
+        ws_close(ioc, ws, ws_settings.close);
+        return true;
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "CrealityPrint: send_control failed: " << e.what();
+        return false;
+    }
+}
+} // namespace Slic3r

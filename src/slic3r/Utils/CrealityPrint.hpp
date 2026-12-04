@@ -53,6 +53,17 @@ public:
     std::string query_boxes_info(bool* no_cfs = nullptr) const;
     // Reads the model and, for a CFS-capable model, the CFS slots, without translating any text, so it is safe off the UI thread.
     CrealityPrinterInfo read_printer_info() const;
+
+    // The printer's own filament library (reqMaterials), used to label slots and
+    // to restore a material identity that boxsInfo omits.
+    std::string query_materials() const;
+    // Fire-and-forget control frame; the reply is matched by is_control_ack().
+    bool send_control(const std::string& cmd_json) const;
+    // K2 control replies must be an exact set echo, explicit success response,
+    // a matching non-CFS status patch, or a correlated CFS state patch.
+    // modifyMaterial requires matching box/slot metadata; feedInOrOut requires
+    // matching box/slot identity. Generic CFS snapshots never acknowledge.
+    static bool is_control_ack(const std::string& response, const std::string& command_json);
     std::string model_name() const;
     // The WebSocket commands that start gcode_path, built from the send dialog's
     // extended_info (enableSelfTest and the colorMatch_<n> slot mapping).

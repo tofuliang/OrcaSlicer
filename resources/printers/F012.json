@@ -1,0 +1,31 @@
+{
+    "00.00.00.00": {
+        "display_name": "Creality K2 Pro",
+        "print": {
+            "nozzle_temp_range": [
+                0,
+                300
+            ],
+            "support_ams_humidity": false,
+            "support_aux_fan": true,
+            "support_chamber": true,
+            "support_chamber_temp_display": true,
+            "support_chamber_temp_edit": true,
+            "support_chamber_temp_edit_range": [
+                0,
+                60
+            ],
+            "support_extrusion_cali": true,
+            "support_user_preset": false,
+            "bed_temperature_limit": 120
+        },
+        "model_id": "F012",
+        "printer_type": "Creality_K2_Pro",
+        "compatible_machine": [],
+        "printer_use_ams_image": "ams_icon",
+        "use_ams_type": "generic",
+        "printer_series": "series_k2",
+        "printer_is_enclosed": true,
+        "enable_set_nozzle_info": false
+    }
+}
