@@ -3,6 +3,8 @@
 // makes std::byte a competing candidate (otherwise the Windows COM headers pulled in via
 // DeviceManager.hpp error with an ambiguous `byte`). wx/timer.h must precede DeviceManager.hpp,
 // which includes DeviceErrorDialog.hpp (uses wxTimerEvent) before its own wx/timer.h include.
+#include "catch2/matchers/catch_matchers.hpp"
+#include "catch2/matchers/catch_matchers_floating_point.hpp"
 #ifdef WIN32
     #ifndef WIN32_LEAN_AND_MEAN
         #define WIN32_LEAN_AND_MEAN
@@ -13,6 +15,12 @@
     #include <Windows.h>
 #endif
 
+#include <catch2/catch_test_macros.hpp>
+#include "slic3r/GUI/DeviceCore/DevDefs.h"
+#include "libslic3r/ProjectTask.hpp"
+#include <vector>
+#include <catch2/catch_message.hpp>
+
 #include <catch2/catch_all.hpp>
 
 #include <wx/timer.h>
@@ -20,11 +28,68 @@
 #include "slic3r/GUI/DeviceManager.hpp"
 #include "slic3r/GUI/DeviceCore/DevMapping.h"
 #include "slic3r/GUI/DeviceCore/DevFilaSystem.h"
+#include "slic3r/GUI/DeviceTab/uiAmsHumidityPopup.h"
+#include "slic3r/GUI/Widgets/AMSItem.hpp"
 
 #include <nlohmann/json.hpp>
+#include "slic3r/GUI/DeviceCore/DevFilaSwitch.h"
+#include "slic3r/GUI/DeviceCore/DevUtil.h"
 
 using json = nlohmann::json;
 using namespace Slic3r;
+
+TEST_CASE("AMS tray placeholder state follows the latest status", "[DevFilaSystem]")
+{
+    MachineObject obj(nullptr, nullptr, "test", "test_dev", "127.0.0.1");
+
+    const json empty_slot = json::parse(R"({
+        "ams": {
+            "tray_exist_bits": "0",
+            "ams": [ { "id": "0", "info": "00000001", "tray": [
+                { "id": "0", "tray_slot_placeholder": "1", "tray_color": "00000000" }
+            ] } ]
+        }
+    })");
+    DevFilaSystemParser::ParseV1_0(empty_slot, &obj, obj.GetFilaSystem().get(), false);
+
+    DevAmsTray* tray = obj.GetFilaSystem()->GetAmsTray("0", "0");
+    REQUIRE(tray != nullptr);
+    REQUIRE(tray->is_slot_placeholder);
+
+    const json loaded_slot = json::parse(R"({
+        "ams": {
+            "tray_exist_bits": "1",
+            "ams": [ { "id": "0", "info": "00000001", "tray": [
+                { "id": "0", "tray_color": "FF0000FF" }
+            ] } ]
+        }
+    })");
+    DevFilaSystemParser::ParseV1_0(loaded_slot, &obj, obj.GetFilaSystem().get(), false);
+
+    CHECK_FALSE(tray->is_slot_placeholder);
+}
+
+TEST_CASE("An AMS unit is shown under the name its status gives it", "[DevFilaSystem]")
+{
+    MachineObject obj(nullptr, nullptr, "test", "test_dev", "127.0.0.1");
+
+    const json named = json::parse(R"({
+        "ams": { "ams": [ { "id": "0", "info": "00000001", "display_name": "Qidi Box 1", "tray": [] } ] }
+    })");
+    DevFilaSystemParser::ParseV1_0(named, &obj, obj.GetFilaSystem().get(), false);
+
+    DevAms* ams = obj.GetFilaSystem()->GetAmsById("0");
+    REQUIRE(ams != nullptr);
+    CHECK(ams->GetDisplayName().ToStdString() == "Qidi Box 1");
+
+    // Without a name the unit falls back to its type: an AMS (info type 1) with id 0 is AMS-1
+    const json unnamed = json::parse(R"({
+        "ams": { "ams": [ { "id": "0", "info": "00000001", "tray": [] } ] }
+    })");
+    DevFilaSystemParser::ParseV1_0(unnamed, &obj, obj.GetFilaSystem().get(), false);
+
+    CHECK(ams->GetDisplayName().ToStdString() == "AMS-1");
+}
 
 TEST_CASE("Switch-bound AMS trays map to the left extruder", "[DevMapping]")
 {
@@ -192,4 +257,59 @@ TEST_CASE("Switch-bound AMS with an invalid track is excluded from mapping", "[D
     REQUIRE_FALSE(obj_no_switch.GetFilaSwitch()->IsInstalled());
     DevFilaSystemParser::ParseV1_0(print_push, &obj_no_switch, obj_no_switch.GetFilaSystem().get(), false);
     REQUIRE(obj_no_switch.GetFilaSystem()->GetAmsList().count("0") == 0);
+}
+
+TEST_CASE("Generic AMS preserves model capabilities and environmental readings", "[DevMapping][Regression]")
+{
+    MachineObject obj(nullptr, nullptr, "test", "test_dev", "127.0.0.1");
+    json print_push = json::parse(R"({
+        "ams": {
+            "ams": [ {
+                "id": "0",
+                "info": "0001",
+                "humidity": "3",
+                "humidity_raw": "47",
+                "temp": "28.5",
+                "tray": []
+            } ]
+        }
+    })");
+
+    DevFilaSystemParser::ParseV1_0(print_push, &obj, obj.GetFilaSystem().get(), false);
+
+    const auto& ams_list = obj.GetFilaSystem()->GetAmsList();
+    REQUIRE(ams_list.count("0") == 1);
+    const DevAms* ams = ams_list.at("0");
+    CHECK(ams->GetAmsType() == DevAms::AMS);
+    CHECK(ams->GetSlotCount() == 4);
+    CHECK(ams->SupportHumidity());
+    CHECK(ams->GetHumidityLevel() == 3);
+    CHECK(ams->GetHumidityPercent() == 47);
+    CHECK_THAT(ams->GetCurrentTemperature(), Catch::Matchers::WithinAbs(28.5f, 0.001f));
+    CHECK_FALSE(ams->SupportDrying());
+}
+
+TEST_CASE("Raw humidity changes invalidate AMS display data", "[DevMapping][Regression]")
+{
+    GUI::AMSinfo previous;
+    previous.ams_id = "0";
+    previous.ams_type = GUI::AMSModel::GENERIC_AMS;
+    previous.ams_humidity = 3;
+    previous.humidity_raw = 47;
+    previous.current_temperature = 28.5f;
+
+    GUI::AMSinfo updated = previous;
+    CHECK(previous == updated);
+
+    updated.humidity_raw = 48;
+
+    CHECK(previous != updated);
+}
+
+TEST_CASE("AMS temperature formatting hides unavailable readings", "[DevMapping][Regression]")
+{
+    using GUI::format_ams_temperature;
+
+    CHECK(format_ams_temperature(28.5f) == wxString::FromUTF8(u8"29\u2103"));
+    CHECK(format_ams_temperature(INVALID_AMS_TEMPERATURE) == "--");
 }

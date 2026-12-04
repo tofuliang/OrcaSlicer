@@ -7,17 +7,35 @@
 
 #include "uiAmsHumidityPopup.h"
 
-#include "slic3r/Utils/WxFontUtils.hpp"
 
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/I18N.hpp"
-#include "slic3r/GUI/Widgets/StateColor.hpp"
 
 
+#include <slic3r/GUI/DeviceCore/DevDefs.h>
+#include <wx/anybutton.h>
+#include <wx/checklst.h>
+#include "slic3r/GUI/Widgets/Label.hpp"
+#include <string>
+#include <cmath>
 #include <wx/dcgraph.h>
+#include <wx/gdicmn.h>
 #include <wx/grid.h>
+#include <wx/sizer.h>
+#include "slic3r/GUI/wxExtensions.hpp"
+
+class wxWindow;
 
 namespace Slic3r { namespace GUI {
+
+wxString format_ams_temperature(float current_temperature)
+{
+    if (current_temperature == INVALID_AMS_TEMPERATURE)
+        return "--";
+
+    // Orca: format the temperature with an explicit UTF-8 \u2103 (no translation of a units-only format)
+    return wxString::Format(wxString::FromUTF8(u8"%d\u2103" /* \u00b0C */), (int) std::round(current_temperature));
+}
 
 uiAmsPercentHumidityDryPopup::uiAmsPercentHumidityDryPopup(wxWindow *parent)
     : wxDialog(parent, wxID_ANY, "")
@@ -98,7 +116,7 @@ void uiAmsPercentHumidityDryPopup::Create()
     Refresh();
 }
 
-void uiAmsPercentHumidityDryPopup::Update(int humidiy_level, int humidity_percent, int left_dry_time, float current_temperature)
+void uiAmsPercentHumidityDryPopup::UpdateInfo(int humidiy_level, int humidity_percent, int left_dry_time, float current_temperature)
 {
     if (m_humidity_level != humidiy_level || m_humidity_percent != humidity_percent ||
         m_left_dry_time != left_dry_time || m_current_temperature != current_temperature)
@@ -147,9 +165,7 @@ void uiAmsPercentHumidityDryPopup::UpdateContents()
     // table grid
     const wxString& humidity_str = wxString::Format("%d%%", m_humidity_percent);
     m_humidity_label->SetLabel(humidity_str);
-    // Orca: format the temperature with an explicit UTF-8 \u2103 (no translation of a units-only format)
-    const wxString& temp_str = wxString::Format(wxString::FromUTF8(u8"%d\u2103" /* \u00b0C */), (int)std::round(m_current_temperature));
-    m_temperature_label->SetLabel(temp_str);
+    m_temperature_label->SetLabel(format_ams_temperature(m_current_temperature));
 
     if (m_left_dry_time > 0)
     {
