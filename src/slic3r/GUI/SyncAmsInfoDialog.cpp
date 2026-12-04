@@ -1984,38 +1984,17 @@ bool SyncAmsInfoDialog::is_same_nozzle_type(std::string &filament_type, NozzleTy
 
 bool SyncAmsInfoDialog::is_same_printer_model()
 {
-    bool           result = true;
-    DeviceManager *dev    = Slic3r::GUI::wxGetApp().getDeviceManager();
-    if (!dev) return result;
+    DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
+    if (!dev) return true;
 
-    MachineObject *obj_ = dev->get_selected_machine();
+    MachineObject* obj_ = dev->get_selected_machine();
+    if (obj_ == nullptr) return true;
 
-    if (obj_ == nullptr) { return result; }
+    PresetBundle* preset_bundle = wxGetApp().preset_bundle;
+    if (preset_bundle == nullptr) return true;
 
-    PresetBundle *preset_bundle = wxGetApp().preset_bundle;
-    const std::string source_model = preset_bundle ? preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle) : std::string();
-    if (DevPrinterConfigUtil::is_optional_printer_model_id(source_model) ||
-        DevPrinterConfigUtil::is_optional_printer_model_id(obj_->printer_type)) {
-        return true;
-    }
-
-    if (preset_bundle && source_model != obj_->printer_type) {
-        if ((obj_->is_support_upgrade_kit && obj_->installed_upgrade_kit) && (preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle) == "C12")) {
-            return true;
-        }
-
-        BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle);
-        BOOST_LOG_TRIVIAL(info) << "printer_model: target = " << obj_->printer_type;
-        return false;
-    }
-
-    if (obj_->is_support_upgrade_kit && obj_->installed_upgrade_kit) {
-        BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle);
-        BOOST_LOG_TRIVIAL(info) << "printer_model: target = " << obj_->printer_type << " (plus)";
-        return false;
-    }
-
-    return true;
+    return DevPrinterConfigUtil::is_printer_model_compatible(
+        preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle), *obj_);
 }
 
 void SyncAmsInfoDialog::show_errors(wxString &info)

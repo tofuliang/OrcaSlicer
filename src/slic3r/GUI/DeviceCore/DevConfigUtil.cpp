@@ -63,11 +63,30 @@ bool DevPrinterConfigUtil::is_printer_model_compatible(const std::string& source
     if (is_optional_printer_model_id(source_model) || is_optional_printer_model_id(target_model))
         return true;
 
-    if (source_model == target_model)
+    if (source_model == target_model) {
+        // A printer upgraded through a kit no longer matches its factory preset.
+        if (machine.is_support_upgrade_kit && machine.installed_upgrade_kit) {
+            BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << source_model << ", target = " << target_model << " (plus)";
+            return false;
+        }
+        return true;
+    }
+
+    // Orca: P1P (C11) and P1S (C12) presets are interchangeable, including a P1P
+    // upgraded to P1S.
+    if ((source_model == "C12" && target_model == "C11") || (source_model == "C11" && target_model == "C12") ||
+        ((machine.is_support_upgrade_kit && machine.installed_upgrade_kit) && source_model == "C12"))
         return true;
 
-    const auto compatible_machine = machine.get_compatible_machine();
-    return std::find(compatible_machine.begin(), compatible_machine.end(), source_model) != compatible_machine.end();
+    // A device publishes the resources/printers key as its printer_type (F012) while
+    // a profile preset reports its machine model id (Creality_K2_Pro). The device
+    // declares the models it accepts in compatible_machine.
+    const auto compatible_machine = get_compatible_machine(target_model);
+    if (std::find(compatible_machine.begin(), compatible_machine.end(), source_model) != compatible_machine.end())
+        return true;
+
+    BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << source_model << ", target = " << target_model;
+    return false;
 }
 
 

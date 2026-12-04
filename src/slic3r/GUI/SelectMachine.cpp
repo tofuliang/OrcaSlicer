@@ -2450,6 +2450,13 @@ void SelectMachineDialog::show_status(PrintDialogStatus status, std::vector<wxSt
             }
 
             auto target_print_name = wxString(DevPrinterConfigUtil::get_printer_display_name(target_model_id));
+            // Profile model ids (Creality_K2_Pro) name no resources/printers file;
+            // fall back to the preset name the user actually selected.
+            if (target_print_name.empty() && m_print_type == PrintFromType::FROM_NORMAL) {
+                PresetBundle* preset_bundle = wxGetApp().preset_bundle;
+                if (preset_bundle)
+                    target_print_name = wxString::FromUTF8(preset_bundle->printers.get_edited_preset().name);
+            }
             target_print_name.Replace(wxT("Bambu Lab "), wxEmptyString);
             if (block_send) {
                 msg_text = wxString::Format(_L("The selected printer (%s) is incompatible with the print file configuration (%s). Please adjust the printer preset in the prepare page or choose a compatible printer on this page."), sourcet_print_name, target_print_name);
@@ -2705,43 +2712,19 @@ bool SelectMachineDialog::is_nozzle_hrc_matched(const DevExtder* extruder, std::
 
 bool SelectMachineDialog::is_same_printer_model()
 {
-    bool result = true;
     DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
-    if (!dev) return result;
+    if (!dev) return true;
 
     MachineObject* obj_ = dev->get_selected_machine();
+    if (obj_ == nullptr) return true;
 
     assert(obj_->get_dev_id() == m_printer_last_select);
-    if (obj_ == nullptr) {
-        return result;
-    }
 
     PresetBundle* preset_bundle = wxGetApp().preset_bundle;
-    if(preset_bundle == nullptr) return result;
-    const auto source_model = preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle);
-    const auto target_model = obj_->printer_type;
-    if (DevPrinterConfigUtil::is_optional_printer_model_id(source_model) ||
-        DevPrinterConfigUtil::is_optional_printer_model_id(target_model)) {
-        return true;
-    }
-    // Orca: ignore P1P -> P1S
-    if (source_model != target_model) {
-        if ((source_model == "C12" && target_model == "C11") || (source_model == "C11" && target_model == "C12") ||
-            ((obj_->is_support_upgrade_kit && obj_->installed_upgrade_kit) && (source_model == "C12"))) {
-            return true;
-        }
+    if (preset_bundle == nullptr) return true;
 
-        BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << source_model;
-        BOOST_LOG_TRIVIAL(info) << "printer_model: target = " << target_model;
-        return false;
-    }
-
-    if (obj_->is_support_upgrade_kit && obj_->installed_upgrade_kit) {
-        BOOST_LOG_TRIVIAL(info) << "printer_model: source = " << source_model;
-        BOOST_LOG_TRIVIAL(info) << "printer_model: target = " << obj_->printer_type << " (plus)";
-        return false;
-    }
-    return true;
+    return DevPrinterConfigUtil::is_printer_model_compatible(
+        preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle), *obj_);
 }
 
 void SelectMachineDialog::show_errors(wxString &info)
